@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="zh-CN" class="is-loading">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>李牧唐 · AI Agent 应用工程师</title>
+  <meta name="description" content="李牧唐的个人作品集 —— AI Agent 应用工程师（智能体应用工程师），云南大学软件学院数字媒体技术专业。祈愿龙珠、《医用物理学》数字教材、个人多智能体 bot 团队。" />
+  <meta name="author" content="李牧唐" />
+  <meta name="theme-color" content="#06070a" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="李牧唐 · AI Agent 应用工程师" />
+  <meta property="og:description" content="以 AI 驱动开发、用多智能体协作，把想法快速做成能上线、能迭代的产品。" />
+  <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <!-- 字体异步加载：网络不可达时自动回退到系统字体，不会阻塞页面 -->
+  <link id="fontcss" rel="stylesheet" media="print"
+        href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap"
+        onload="this.media='all';window.__fontCSS=1;document.dispatchEvent(new Event('fontcss'))"
+        onerror="window.__fontCSS=1;document.dispatchEvent(new Event('fontcss'))" />
+  <link rel="stylesheet" href="assets/css/main.css" />
+  <script type="module" src="assets/js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#about">跳到正文</a>
+
+  <div class="loader" id="loader" aria-hidden="true">
+    <div class="loader__inner">
+      <p class="loader__mark"><span>李</span><span>牧</span><span>唐</span></p>
+      <p class="loader__count latin"><span id="loaderCount">000</span></p>
+      <div class="loader__bar"><i id="loaderBar"></i></div>
+      <p class="loader__meta mono"><span>Initializing · WebGL2 particle field</span><span id="loaderStep">boot</span></p>
+    </div>
+  </div>
+
+  <canvas class="stage" id="stage" aria-hidden="true"></canvas>
+
+  <header class="topbar" id="topbar">
+    <a class="brand" href="#hero" data-magnetic data-cursor="顶部">
+      <span class="brand__mark mono">LMT</span>
+      <span class="brand__name">李牧唐</span>
+    </a>
+    <p class="topbar__meta mono"><span class="live-dot"></span><span id="clock">KMG --:--:--</span></p>
+    <div class="topbar__actions">
+      <button class="kbd-btn" id="consoleBtn" type="button" data-magnetic data-cursor="控制台"><kbd>Ctrl</kbd><kbd>K</kbd><span>控制台</span></button>
+      <a class="pill-btn" href="#contact" data-magnetic>联系我</a>
+    </div>
+  </header>
+
+  <nav class="rail" id="rail" aria-label="章节导航"></nav>
+  <div class="scrollbar" aria-hidden="true"><i id="scrollThumb"></i></div>
+
+  <main id="app"></main>
+
+  <div class="console" id="console" role="dialog" aria-modal="true" aria-label="交互控制台" hidden data-native-scroll>
+    <div class="console__backdrop" data-close></div>
+    <div class="console__win">
+      <div class="console__bar"><i></i><i></i><i></i><span class="mono">limutang@portfolio — agent console</span><button class="console__x mono" type="button" data-close aria-label="关闭">esc</button></div>
+      <div class="console__out mono" id="consoleOut"></div>
+      <form class="console__in mono" id="consoleForm"><span class="console__ps">❯</span><input id="consoleInput" autocomplete="off" spellcheck="false" placeholder="输入 help 查看指令" aria-label="控制台指令" /></form>
+    </div>
+  </div>
+
+  <canvas class="trail" id="trail" aria-hidden="true"></canvas>
+  <div class="cursor" id="cursor" aria-hidden="true">
+    <div class="cursor__ring"><span class="cursor__label"></span></div>
+    <div class="cursor__dot"></div>
+  </div>
+  <div class="toast mono" id="toast" role="status" aria-live="polite"></div>
+</body>
+</html>
