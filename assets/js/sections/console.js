@@ -1,10 +1,10 @@
 /* console.js — 智能体控制台（Ctrl/⌘ + K 或 / 打开）
-   可以查询简历信息、跳转章节、直接指挥背景粒子变形；
-   stop / start 会冻结 / 恢复粒子，并且「跨重启有效」——向简历里的 bot 行为规范致敬。 */
+   查询工作室档案、切换章节、手动调度 WebGL 粒子形态；
+   stop / start 跨重启持久生效，致敬 OPC 行为规范。 */
 import { scroll, scrollToEl } from '../core/scroll.js';
 import { copyText } from './chrome.js';
 
-const STOP_KEY = 'lmt.particles.stopped';
+const STOP_KEY = 'tzi.particles.stopped';
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* noop */ } },
@@ -34,28 +34,39 @@ export function initConsole(C, api) {
   const P = C.profile;
   const CMD = {
     help: () => [
-      'help                 查看指令',
-      'whoami               我是谁',
-      'works | contests     项目 / 竞赛',
-      'bots                 多智能体编队',
-      'skills               技能栈',
-      'contact | copy       联系方式 / 复制邮箱',
+      'help                 查看全部指令',
+      'whoami               关于 Tzi（emolTzi）',
+      'services | works     商业服务 / 精选作品',
+      'bots | lab           多智能体编队 / 实验室',
+      'skills               技术栈矩阵',
+      'contact | copy       合作联系 / 复制邮箱',
       `goto <章节>          ${ids.join(' / ')}`,
       `shape <形状|auto>    ${(api.field ? api.field.names : []).join(' / ')}`,
-      'ripple               在屏幕中心泛起涟漪',
+      'ripple               释放粒子涟漪',
       'stop | start         冻结 / 恢复粒子（跨重启有效）',
       'clear | exit',
     ],
-    whoami: () => [`${P.name} · ${P.role}（${P.roleAlt}）`, `${P.school} ${P.college} · ${P.major} · ${P.grade}`, `方向：${P.focus.join(' / ')}`],
-    works: () => C.works.map((w) => `[${w.index}] ${w.title} — ${w.kicker}`),
-    contests: () => C.contests.map((c) => `[${c.index}] ${c.name}${c.work ? ' · ' + c.work : ''} · ${c.status}`),
+    whoami: () => [
+      `${P.name}（${P.nameZh} / ${P.handle}）· ${P.role}`,
+      `${P.tagline}`,
+      `方向：${P.focus.join(' / ')}`,
+      `坐标：${P.school}${P.college} · ${P.major} · ${P.city}`,
+    ],
+    services: () => C.about.services.map((s) => `[${s.index}] ${s.title} — ${s.deliverable}`),
+    works: () => C.works.map((w) => `[${w.index}] ${w.title}（${w.titleLatin}）— ${w.kicker}`),
     bots: () => [
       `≈${C.agents.total} 个 AI bot · ${C.agents.lines.map((l) => l.name).join(' / ')}`,
       `原则：${C.agents.principle}`,
       ...C.agents.rules.map((r, i) => `R.${String(i + 1).padStart(2, '0')} ${r.title}`),
     ],
-    skills: () => C.skills.groups.map((g) => `${g.title}：${g.items.join('、')}`),
-    contact: () => [`邮箱  ${P.email}`, `B 站  ${P.links.bilibili}`],
+    lab: () => C.lab.prototypes.map((c) => `[${c.index}] ${c.work} · ${c.badge}（${c.status}）`),
+    skills: () => C.lab.stackGroups.map((g) => `${g.title}：${g.items.join('、')}`),
+    contact: () => [
+      `状态  ${P.availability}`,
+      `邮箱  ${P.email}`,
+      `GitHub ${P.links.github}`,
+      `B 站  ${P.links.bilibili}`,
+    ],
     copy: async () => ((await copyText(P.email)) ? `已复制 ${P.email}` : '复制失败'),
     goto: (arg) => {
       const id = ids.find((i) => i === arg) || C.sections.find((s) => s.label === arg)?.id;
@@ -66,19 +77,20 @@ export function initConsole(C, api) {
     },
     shape: (arg) => {
       if (!api.field) return '当前设备未启用 WebGL 粒子。';
-      if (!arg || arg === 'auto') { api.setOverride(null); return '粒子形状交还给滚动控制。'; }
+      if (!arg || arg === 'auto') { api.setOverride(null); return '粒子控制权已交还滚动编排。'; }
       if (!api.field.names.includes(arg)) return `未知形状：${arg}`;
       api.setOverride(arg);
-      return `粒子正在变形为 ${arg}（滚动到其他章节或 shape auto 可恢复）`;
+      return `粒子正在消散并重聚为 ${arg}（滚动至下一章节或执行 shape auto 恢复）`;
     },
     ripple: () => { api.field && api.field.shock(window.innerWidth / 2, window.innerHeight / 2); return '~ 涟漪已释放'; },
-    stop: () => { api.field && api.field.freeze(true); store.set(STOP_KEY, '1'); return '已停止：粒子冻结。该指令跨重启有效，输入 start 恢复。'; },
+    stop: () => { api.field && api.field.freeze(true); store.set(STOP_KEY, '1'); return '已停止：粒子冻结。指令跨重启有效，输入 start 恢复。'; },
     start: () => { api.field && api.field.freeze(false); store.set(STOP_KEY, null); return '已恢复：粒子继续运行。'; },
-    sudo: () => '权限不足：不可逆操作须人工批准。',
+    sudo: () => '权限拒绝：不可逆操作须由 Tzi 人工批准。',
     clear: () => { out.innerHTML = ''; return null; },
     exit: () => { close(); return null; },
   };
   CMD.projects = CMD.works;
+  CMD.contests = CMD.lab;
   CMD.email = CMD.contact;
 
   async function run(raw) {
@@ -102,7 +114,7 @@ export function initConsole(C, api) {
     requestAnimationFrame(() => root.classList.add('is-open'));
     if (!greeted) {
       greeted = true;
-      print([`${P.name} · agent console`, '输入 help 查看指令；Esc 关闭。'], 'dim');
+      print([`emolTzi@studio · ${P.name} 命令控制台`, '输入 help 查看指令；Esc 关闭。'], 'dim');
     }
     setTimeout(() => input.focus(), 60);
   }

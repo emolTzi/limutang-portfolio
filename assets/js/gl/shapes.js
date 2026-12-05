@@ -1,9 +1,8 @@
 /* shapes.js — 粒子形状库
    每个形状 = { name, build(n, view) → Float32Array(n*4), spin, rot, offset, wave }
-   · build 返回局部坐标（xyz + 预留 w）；spin 绕局部 Y 轴自转（rad/s）
-   · rot（欧拉角）与 offset 可以是常量，也可以是 (view) => 值，用于响应式布局
-   · view = { visW, visH, aspect, portrait }：相机在 z=0 平面上的可见宽高（世界单位）
-   想加新形状：写一个 builder，放进 defaultShapes()，再在 content.js 的 sections 里引用名字即可。 */
+   · 主站 Hero 使用 'name' ('Tzi')，正文段使用静谧景深微尘 'ambient'
+   · 其余几何形状（sphere / galaxy / wave / nebula / planet / helix / tunnel / hello）
+     保留供控制台 `shape <name>` 调试与探索使用。 */
 
 export function rng(seed = 1) {
   let s = seed >>> 0;
@@ -21,15 +20,15 @@ const gauss = (r) => {
 };
 const TAU = Math.PI * 2;
 
-export const SERIF = '"Noto Serif SC","Source Han Serif SC","Source Han Serif CN","Noto Serif CJK SC","Songti SC","STSong","SimSun",serif';
+export const SERIF = '"Noto Serif SC","Source Han Serif SC","Georgia","Times New Roman",serif';
 
 /* —— 文字取样：离屏 canvas 绘字 → 读取像素 → 得到字形内部点集 —— */
-function sampleText(text, vertical, weight) {
-  const fs = 200, pad = 24;
+function sampleText(text, vertical, weight, fontFamily = SERIF) {
+  const fs = 220, pad = 28;
   const chars = [...text];
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d', { willReadFrequently: true });
-  const font = `${weight} ${fs}px ${SERIF}`;
+  const font = `${weight} ${fs}px ${fontFamily}`;
   ctx.font = font;
   const w = vertical ? Math.ceil(fs * 1.25 + pad * 2) : Math.ceil(ctx.measureText(text).width + pad * 2);
   const h = vertical ? Math.ceil(fs * 1.1 * chars.length + pad * 2) : Math.ceil(fs * 1.35 + pad * 2);
@@ -63,25 +62,25 @@ export function textShape(name, text, o) {
     offset: o.offset,
     build(n, v) {
       const vertical = !!(o.vertical && o.vertical(v));
-      const s = sampleText(text, vertical, o.weight || 900);
+      const s = sampleText(text, vertical, o.weight || 900, o.font || SERIF);
       const out = new Float32Array(n * 4);
       const r = rng(o.seed || 7);
       if (s.count < 50) return scatter(out, n, r, v);
       const bw = s.maxX - s.minX + 1, bh = s.maxY - s.minY + 1;
       const sc = Math.min(o.maxW(v, vertical) / bw, o.maxH(v, vertical) / bh);
       const cx = (s.minX + s.maxX) / 2, cy = (s.minY + s.maxY) / 2;
-      const dust = Math.floor(n * 0.05);
+      const dust = Math.floor(n * 0.08);
       for (let i = 0; i < n; i++) {
         let x, y, z;
         if (i < n - dust) {
           const j = Math.floor(r() * s.count);
           x = (s.pts[j * 2] + r() - 0.5 - cx) * sc;
           y = -(s.pts[j * 2 + 1] + r() - 0.5 - cy) * sc;
-          z = gauss(r) * 0.05;
+          z = gauss(r) * 0.045;
         } else {
-          x = (r() - 0.5) * bw * sc * 1.5;
-          y = (r() - 0.5) * bh * sc * 1.8;
-          z = gauss(r) * 1.1;
+          x = (r() - 0.5) * v.visW * 1.15;
+          y = (r() - 0.5) * v.visH * 1.15;
+          z = gauss(r) * 1.4 - 0.6;
         }
         out[i * 4] = x; out[i * 4 + 1] = y; out[i * 4 + 2] = z;
       }
@@ -101,12 +100,33 @@ function scatter(out, n, r, v) {
 
 function put(out, i, x, y, z) { out[i * 4] = x; out[i * 4 + 1] = y; out[i * 4 + 2] = z; }
 
+/* —— 静谧景深微尘：正文阅读阶段使用，稀疏、沉稳、不抢主体内容 —— */
+const ambient = {
+  name: 'ambient',
+  spin: 0.014,
+  rot: [0, 0, 0],
+  offset: [0, 0, -2.5],
+  build(n, v) {
+    const out = new Float32Array(n * 4), r = rng(101);
+    for (let i = 0; i < n; i++) {
+      put(
+        out,
+        i,
+        (r() - 0.5) * v.visW * 1.75,
+        (r() - 0.5) * v.visH * 1.65,
+        (r() - 0.5) * 10 - 1.5
+      );
+    }
+    return out;
+  },
+};
+
 /* —— 球体：斐波那契球面 + 三道倾斜轨道环 + 内核 —— */
 const sphere = {
   name: 'sphere',
-  spin: 0.16,
+  spin: 0.14,
   rot: [0.35, 0, -0.2],
-  offset: (v) => (v.portrait ? [0, v.visH * 0.1, -1] : [v.visW * 0.25, 0, -0.5]),
+  offset: (v) => (v.portrait ? [0, v.visH * 0.1, -1] : [v.visW * 0.24, 0, -0.5]),
   build(n, v) {
     const R = v.portrait ? v.visW * 0.34 : Math.min(v.visH * 0.3, v.visW * 0.19);
     const out = new Float32Array(n * 4), r = rng(11);
@@ -154,7 +174,7 @@ const galaxy = {
   },
 };
 
-/* —— 波浪地形：倾斜的点阵平面，y 方向由着色器做缓慢波动 —— */
+/* —— 波浪地形 —— */
 const wave = {
   name: 'wave',
   spin: 0,
@@ -173,7 +193,7 @@ const wave = {
   },
 };
 
-/* —— 星云：数团高斯星云 + 稀疏星空 —— */
+/* —— 星云 —— */
 const nebula = {
   name: 'nebula',
   spin: 0.02,
@@ -194,7 +214,7 @@ const nebula = {
   },
 };
 
-/* —— 行星：星体 + 带卡西尼缝的光环 —— */
+/* —— 行星 —— */
 const planet = {
   name: 'planet',
   spin: 0.1,
@@ -219,7 +239,7 @@ const planet = {
   },
 };
 
-/* —— 双螺旋：两条链 + 碱基横档 —— */
+/* —— 双螺旋 —— */
 const helix = {
   name: 'helix',
   spin: 0.35,
@@ -243,7 +263,7 @@ const helix = {
   },
 };
 
-/* —— 传送门：纵深隧道光环 + 门环 —— */
+/* —— 传送门 —— */
 const tunnel = {
   name: 'tunnel',
   spin: 0.1,
@@ -268,23 +288,25 @@ const tunnel = {
   },
 };
 
-/* 主站使用的全部形状（名字与 content.js 中 sections[].gl.shape 对应） */
 export function defaultShapes() {
   return [
-    textShape('name', '李牧唐', {
-      vertical: (v) => v.portrait,
-      maxW: (v, vert) => (vert ? v.visW * 0.42 : Math.min(v.visW * 0.74, v.visH * 2.1)),
-      maxH: (v, vert) => (vert ? v.visH * 0.34 : v.visH * 0.36),
-      offset: (v) => [0, v.visH * (v.portrait ? 0.2 : 0.045), 0],
+    textShape('name', 'Tzi', {
+      weight: 900,
+      font: '"Georgia","Noto Serif SC","Times New Roman",serif',
+      maxW: (v) => (v.portrait ? v.visW * 0.66 : Math.min(v.visW * 0.5, v.visH * 1.45)),
+      maxH: (v) => v.visH * (v.portrait ? 0.26 : 0.36),
+      offset: (v) => [0, v.visH * (v.portrait ? 0.15 : 0.075), 0],
     }),
-    sphere, galaxy, wave, nebula, planet, helix, tunnel,
-    textShape('hello', '你好', {
-      maxW: (v) => (v.portrait ? v.visW * 0.7 : Math.min(v.visW * 0.36, v.visH * 0.9)),
-      maxH: (v) => v.visH * 0.26,
-      offset: (v) => [0, v.visH * 0.2, 0],
+    ambient, sphere, galaxy, wave, nebula, planet, helix, tunnel,
+    textShape('hello', 'Tzi Studio', {
+      weight: 900,
+      font: '"Georgia","Noto Serif SC","Times New Roman",serif',
+      maxW: (v) => (v.portrait ? v.visW * 0.78 : Math.min(v.visW * 0.58, v.visH * 1.4)),
+      maxH: (v) => v.visH * 0.24,
+      offset: (v) => [0, v.visH * 0.12, 0],
       seed: 9,
     }),
   ];
 }
 
-export { sphere, galaxy, wave, nebula, planet, helix, tunnel };
+export { ambient, sphere, galaxy, wave, nebula, planet, helix, tunnel };

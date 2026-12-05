@@ -1,7 +1,7 @@
 /* glsl.js — 着色器源码
-   SIM : Transform Feedback 物理模拟（弹簧 → 目标形状 + 旋度噪声 + 指针排斥 + 冲击波）
-   DRAW: 点精灵渲染；「运动中的粒子变淡、形变期间大部分粒子隐去」都在这里实现
-   BG  : 全屏背景（暗场渐变 + 暗角 + 胶片颗粒） */
+   SIM : Transform Feedback 物理模拟（临界阻尼弹簧 + 柔和旋度漂移 + 指针拨动 + 两段式消散/重聚）
+   DRAW: 点精灵渲染（速度抑制 + 两段式过渡透明度 uTransitAlpha）
+   BG  : 克制的静态工作室暗场渐变与微弱胶片颗粒（不再随鼠标乱飞光斑） */
 
 export const TEX_W = 256;
 
@@ -49,7 +49,6 @@ float snoise(vec3 v){
   m=m*m;
   return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
 }
-/* 低成本伪旋度场：3 次噪声采样，足够做「呼吸感」漂移 */
 vec3 drift(vec3 p){
   return vec3(
     snoise(p),
@@ -70,7 +69,7 @@ uniform int uFrom, uTo;
 uniform float uSpinFrom, uSpinTo, uWaveFrom, uWaveTo;
 uniform mat3 uRotFrom, uRotTo;
 uniform vec3 uOffFrom, uOffTo;
-uniform float uSwitch, uTime, uDt, uNoise;
+uniform float uSwitch, uDissolve, uSnap, uTime, uDt, uNoise;
 uniform vec3 uMouse, uMouseVel;
 uniform float uMouseOn, uMouseR;
 uniform vec4 uShock;
@@ -89,33 +88,55 @@ vec3 place(int s, float spin, mat3 rot, vec3 off, float wave){
   return rot*p+off;
 }
 void main(){
-  /* 每个粒子错峰出发，形成柔和的「波次」过渡 */
-  float k=smoothstep(0.0,1.0,clamp((uSwitch-aRand.x*1.1)/1.5,0.0,1.0));
-  vec3 target=mix(place(uFrom,uSpinFrom,uRotFrom,uOffFrom,uWaveFrom), place(uTo,uSpinTo,uRotTo,uOffTo,uWaveTo), k);
-  vec3 p=aPos, v=aVel;
-  /* 临界阻尼弹簧：不过冲、不抖动 */
-  float stiff=mix(4.0,7.0,aRand.y);
-  vec3 f=(target-p)*stiff;
-  f+=drift(p*0.3+vec3(0.0,0.0,uTime*0.05))*uNoise;
-  /* 指针：轻柔排斥 + 少量拖曳 */
-  vec3 d=p-uMouse;
-  float r2=dot(d.xy,d.xy);
-  float fall=exp(-r2/(uMouseR*uMouseR));
-  vec2 dir=d.xy*inversesqrt(r2+1e-4);
-  f.xy+=dir*fall*uMouseOn*11.0;
-  f+=uMouseVel*fall*uMouseOn*0.18;
-  /* 点击冲击波：一圈缓慢扩散的涟漪 */
-  if(uShock.w>=0.0){
-    float R=uShock.w*5.0;
-    vec3 sd=p-uShock.xyz;
-    float dd=length(sd);
-    float ring=exp(-pow((dd-R)*1.6,2.0))*exp(-uShock.w*1.8);
-    f+=sd/(dd+1e-3)*ring*42.0;
+  vec3 targetTo = place(uTo, uSpinTo, uRotTo, uOffTo, uWaveTo);
+
+  /* 中点瞬移重排：此时粒子透明度为 0，直接把粒子就近分布到新目标点附近，彻底避免满屏乱飞 */
+  if(uSnap > 0.5){
+    vec3 spread = (aRand.xyz - 0.5) * vec3(0.55, 0.45, 0.65);
+    vPos = targetTo + spread;
+    vVel = vec3(0.0);
+    return;
   }
-  v+=f*uDt;
-  v*=exp(-uDt*2.0*sqrt(stiff)*1.05);
-  p+=v*uDt;
-  vPos=p; vVel=v;
+
+  vec3 p = aPos, v = aVel;
+  if(uSwitch < uDissolve){
+    /* 第一阶段：原地温和散开消融，不往下一形状长途飞行 */
+    vec3 targetFrom = place(uFrom, uSpinFrom, uRotFrom, uOffFrom, uWaveFrom);
+    vec3 expand = (aRand.xyz - 0.5) * 0.7;
+    vec3 f = (targetFrom + expand - p) * 2.5 + drift(p * 0.35 + vec3(0.0, 0.0, uTime * 0.1)) * (uNoise * 1.4);
+    v += f * uDt;
+    v *= exp(-uDt * 4.2);
+    p += v * uDt;
+    vPos = p; vVel = v;
+    return;
+  }
+
+  /* 正常态 & 第二阶段：临界阻尼弹簧平滑落位 */
+  float stiff = mix(4.8, 7.6, aRand.y);
+  vec3 f = (targetTo - p) * stiff;
+  f += drift(p * 0.28 + vec3(0.0, 0.0, uTime * 0.045)) * uNoise;
+
+  /* 指针轻柔拨动 */
+  vec3 d = p - uMouse;
+  float r2 = dot(d.xy, d.xy);
+  float fall = exp(-r2 / (uMouseR * uMouseR));
+  vec2 dir = d.xy * inversesqrt(r2 + 1e-4);
+  f.xy += dir * fall * uMouseOn * 10.0;
+  f += uMouseVel * fall * uMouseOn * 0.14;
+
+  /* 点击涟漪 */
+  if(uShock.w >= 0.0){
+    float R = uShock.w * 4.6;
+    vec3 sd = p - uShock.xyz;
+    float dd = length(sd);
+    float ring = exp(-pow((dd - R) * 1.7, 2.0)) * exp(-uShock.w * 1.9);
+    f += sd / (dd + 1e-3) * ring * 34.0;
+  }
+
+  v += f * uDt;
+  v *= exp(-uDt * 2.0 * sqrt(stiff) * 1.06);
+  p += v * uDt;
+  vPos = p; vVel = v;
 }`;
 
 export const SIM_FS = /* glsl */`#version 300 es
@@ -129,35 +150,30 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aVel;
 layout(location=2) in vec4 aRand;
 uniform mat4 uProj, uView;
-uniform float uSize, uTime, uIntensity, uTransit, uFade;
+uniform float uSize, uTime, uIntensity, uTransitAlpha, uFade, uScrollFade;
 out vec3 vColor;
 void main(){
   vec4 mv=uView*vec4(aPos,1.0);
   gl_Position=uProj*mv;
   float depth=max(-mv.z,0.1);
   float speed=length(aVel);
-  gl_PointSize=clamp(uSize*(0.6+aRand.w*0.9)*(10.0/depth),1.0,24.0);
+  gl_PointSize=clamp(uSize*(0.55+aRand.w*0.85)*(10.0/depth),1.0,22.0);
 
   vec3 ivory=vec3(0.92,0.88,0.80);
-  vec3 gold=vec3(0.98,0.72,0.40);
-  vec3 cyan=vec3(0.55,0.80,0.98);
-  vec3 c=mix(ivory,gold,step(0.84,aRand.y)*0.6+smoothstep(0.6,3.0,speed)*0.25);
-  c=mix(c,cyan,step(0.975,aRand.y)*0.6);
+  vec3 gold=vec3(0.95,0.68,0.34);
+  vec3 slate=vec3(0.56,0.72,0.88);
+  vec3 c=mix(ivory,gold,step(0.86,aRand.y)*0.55+smoothstep(0.8,3.2,speed)*0.18);
+  c=mix(c,slate,step(0.975,aRand.y)*0.5);
 
-  /* —— 降低晃眼感的三道闸 ——
-     1) 速度越快越透明：飞行中的粒子几乎看不见，只在落位后显现
-     2) 形变期间（uTransit≈1）只保留约 35% 的粒子可见，其余淡出
-     3) 全局淡入 uFade（首屏载入） */
-  float moving=smoothstep(0.15,1.6,speed);
-  float alpha=mix(1.0,0.12,moving);
-  float keep=step(0.65,aRand.z);
-  alpha*=mix(1.0,mix(0.0,0.55,keep),uTransit);
+  /* 移动过快时适度压暗 + 两段式消散重聚透明度 */
+  float moving=smoothstep(0.25,2.2,speed);
+  float alpha=mix(1.0,0.22,moving)*uTransitAlpha;
 
-  float tw=0.82+0.18*sin(uTime*(0.8+aRand.z*1.6)+aRand.x*50.0);
+  float tw=0.86+0.14*sin(uTime*(0.7+aRand.z*1.3)+aRand.x*50.0);
   float fog=smoothstep(40.0,6.0,depth);
   vec2 ndc=gl_Position.xy/max(gl_Position.w,1e-3);
-  float vig=1.0-smoothstep(0.65,1.45,length(ndc*vec2(0.9,1.0)));
-  vColor=c*(0.30+0.5*aRand.w)*tw*fog*vig*alpha*uIntensity*uFade;
+  float vig=1.0-smoothstep(0.7,1.45,length(ndc*vec2(0.9,1.0)));
+  vColor=c*(0.28+0.48*aRand.w)*tw*fog*vig*alpha*uIntensity*uFade*uScrollFade;
 }`;
 
 export const DRAW_FS = /* glsl */`#version 300 es
@@ -168,7 +184,7 @@ void main(){
   vec2 q=gl_PointCoord*2.0-1.0;
   float r=dot(q,q);
   if(r>1.0) discard;
-  o=vec4(vColor*exp(-r*3.2),1.0);
+  o=vec4(vColor*exp(-r*3.4),1.0);
 }`;
 
 export const QUAD_VS = /* glsl */`#version 300 es
@@ -184,18 +200,17 @@ precision highp float;
 in vec2 vUv;
 uniform vec2 uRes;
 uniform float uTime;
-uniform vec2 uMouse;
 out vec4 o;
 float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
   vec2 uv=vUv;
   float asp=uRes.x/uRes.y;
-  vec3 col=vec3(0.022,0.025,0.035);
-  col+=vec3(0.075,0.045,0.016)*smoothstep(1.0,0.0,length((uv-vec2(0.5,-0.15))*vec2(asp,1.0)))*0.8;
-  col+=vec3(0.012,0.032,0.055)*smoothstep(0.9,0.0,length((uv-vec2(0.92,1.08))*vec2(asp,1.0)));
-  col+=vec3(0.05,0.035,0.018)*smoothstep(0.45,0.0,length((uv-uMouse)*vec2(asp,1.0)))*0.5;
+  /* 静谧深曜石工作室底色：去除鼠标跟随光斑，仅保留克制空间景深与极细胶片颗粒 */
+  vec3 col=vec3(0.025,0.028,0.039);
+  col+=vec3(0.042,0.028,0.012)*smoothstep(1.05,0.0,length((uv-vec2(0.5,0.35))*vec2(asp*0.8,1.0)))*0.7;
+  col+=vec3(0.010,0.020,0.036)*smoothstep(0.95,0.0,length((uv-vec2(0.88,0.92))*vec2(asp,1.0)));
   vec2 c=uv-0.5;
-  col*=mix(0.6,1.0,smoothstep(0.95,0.25,length(c*vec2(asp*0.75,1.0))));
-  col+=(hash(gl_FragCoord.xy+fract(uTime*7.0)*311.0)-0.5)*0.018;
+  col*=mix(0.68,1.0,smoothstep(0.98,0.22,length(c*vec2(asp*0.75,1.0))));
+  col+=(hash(gl_FragCoord.xy+fract(uTime*5.0)*211.0)-0.5)*0.012;
   o=vec4(col,1.0);
 }`;

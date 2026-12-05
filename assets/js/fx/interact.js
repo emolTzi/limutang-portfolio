@@ -1,10 +1,11 @@
-/* interact.js — 磁吸按钮 [data-magnetic]、3D 倾斜 + 跟随高光 [data-tilt="最大角度"] */
+/* interact.js — 克制磁吸按钮 [data-magnetic] 与轻量悬浮高亮 [data-spot]
+   去除浮夸的 3D 卡片倾斜，保持商业级建筑版面的沉稳质感。 */
 import { env } from '../core/env.js';
 
 export function initMagnetic(root = document) {
   if (env.coarse || env.reducedMotion) return;
   root.querySelectorAll('[data-magnetic]').forEach((el) => {
-    const k = parseFloat(el.dataset.magnetic) || 0.3;
+    const k = Math.min(parseFloat(el.dataset.magnetic) || 0.2, 0.25);
     let rect = null;
     el.addEventListener('pointerenter', () => { rect = el.getBoundingClientRect(); });
     el.addEventListener('pointermove', (e) => {
@@ -17,32 +18,12 @@ export function initMagnetic(root = document) {
   });
 }
 
-export function initTilt(root = document) {
-  root.querySelectorAll('[data-tilt]').forEach((el) => {
-    const max = parseFloat(el.dataset.tilt) || 6;
-    let rect = null;
-    el.addEventListener('pointerenter', () => { rect = el.getBoundingClientRect(); el.classList.add('is-hot'); });
-    el.addEventListener('pointermove', (e) => {
-      if (!rect) rect = el.getBoundingClientRect();
-      const px = (e.clientX - rect.left) / rect.width, py = (e.clientY - rect.top) / rect.height;
-      el.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
-      el.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
-      if (!env.coarse && !env.reducedMotion) {
-        el.style.setProperty('--rx', `${((0.5 - py) * max).toFixed(2)}deg`);
-        el.style.setProperty('--ry', `${((px - 0.5) * max).toFixed(2)}deg`);
-      }
-    });
-    el.addEventListener('pointerleave', () => {
-      rect = null;
-      el.classList.remove('is-hot');
-      el.style.setProperty('--rx', '0deg');
-      el.style.setProperty('--ry', '0deg');
-    });
-  });
+export function initTilt() {
+  /* 保留接口签名兼容主流程，禁用 3D 倾斜防止卡片晃动 */
 }
 
-/* 列表行高光跟随：[data-spot] 写入 --mx/--my */
 export function initSpot(root = document) {
+  if (env.coarse || env.reducedMotion) return;
   root.querySelectorAll('[data-spot]').forEach((el) => {
     el.addEventListener('pointermove', (e) => {
       const r = el.getBoundingClientRect();

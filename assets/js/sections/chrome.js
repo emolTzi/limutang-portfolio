@@ -1,4 +1,4 @@
-/* chrome.js — 页面「外框」：章节导航轨、HUD 计数、滚动进度、实时时钟、复制、Toast */
+/* chrome.js — 页面「外框」：章节导航轨、顶栏联动、滚动进度、实时时钟、复制、Toast */
 import { onFrame } from '../core/loop.js';
 import { scroll } from '../core/scroll.js';
 import { pad } from './render.js';
@@ -7,6 +7,7 @@ export function initChrome({ sections, profile }) {
   const rail = document.getElementById('rail');
   rail.innerHTML = sections.map((s, i) => `<a href="#${s.id}" class="rail__item" data-cursor="${s.label}"><span class="rail__n mono">${pad(i)}</span><span class="rail__label">${s.label}</span></a>`).join('');
   const items = [...rail.children];
+  const navLinks = [...document.querySelectorAll('.topbar__nav [data-nav]')];
   const thumb = document.getElementById('scrollThumb');
   const topbar = document.getElementById('topbar');
 
@@ -35,8 +36,10 @@ export function initChrome({ sections, profile }) {
 
   return {
     setActive(i) {
+      const id = sections[i].id;
       items.forEach((a, k) => a.classList.toggle('is-active', k === i));
-      document.documentElement.dataset.section = sections[i].id;
+      navLinks.forEach((a) => a.classList.toggle('is-active', a.dataset.nav === id));
+      document.documentElement.dataset.section = id;
     },
   };
 }

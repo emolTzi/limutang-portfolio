@@ -1,15 +1,12 @@
 /* particles.js — 原生 WebGL2 粒子场（零依赖）
-   ┌ GPU 模拟：Transform Feedback 双缓冲（位置 / 速度 ping-pong），CPU 不碰粒子数据
-   ├ 形状纹理：所有形状预先烘焙进一张 RGBA32F 纹理，顶点着色器用 gl_VertexID 取目标点
-   ├ 柔和策略：临界阻尼弹簧 + 运动粒子自动变淡 + 形变期间多数粒子隐去 + 无拖影累积
-   └ 自适应画质：前 2 秒帧率偏低时自动降低 DPR
-
-   用法：
-     const field = createParticleField(canvas, { shapes: defaultShapes() });
-     field.setShape('sphere', 0.6);  field.shock(x, y);  field.frame(dt, pointer);
-*/
+   · Transform Feedback 双缓冲 GPU 模拟
+   · 两段式「消散 → 隐身重排 → 就近显形」过渡：彻底消除切屏时粒子满屏乱飞的问题
+   · 支持 scrollFade（随滚动柔和隐退） */
 import { SIM_VS, SIM_FS, DRAW_VS, DRAW_FS, QUAD_VS, BG_FS, TEX_W } from './glsl.js';
 import { perspective, lookAt, euler3, DEG } from './math.js';
+
+const DISSOLVE_T = 0.42;
+const SETTLE_T = 1.32;
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -35,6 +32,11 @@ function program(gl, vs, fs, varyings) {
   return { p, u };
 }
 
+const smoothstep = (e0, e1, x) => {
+  const t = Math.min(Math.max((x - e0) / (e1 - e0), 0), 1);
+  return t * t * (3 - 2 * t);
+};
+
 export function createParticleField(canvas, opts = {}) {
   const { shapes = [], count = 16384, dprCap = 1.5, fov = 35, camZ = 10, onLost } = opts;
   let gl = null;
@@ -55,16 +57,16 @@ export function createParticleField(canvas, opts = {}) {
     return null;
   }
 
-  /* —— 初始状态：粒子散布在大范围空间，静止，由弹簧缓缓聚拢成首个形状 —— */
+  /* 初始态：柔和散布，静止聚拢为首个形状（Tzi） */
   const pos = new Float32Array(N * 3), vel = new Float32Array(N * 3), rnd = new Float32Array(N * 4);
   for (let i = 0; i < N; i++) {
-    pos[i * 3] = (Math.random() - 0.5) * 22;
-    pos[i * 3 + 1] = (Math.random() - 0.5) * 13;
-    pos[i * 3 + 2] = (Math.random() - 0.5) * 14 - 3;
+    pos[i * 3] = (Math.random() - 0.5) * 16;
+    pos[i * 3 + 1] = (Math.random() - 0.5) * 9;
+    pos[i * 3 + 2] = (Math.random() - 0.5) * 8 - 1.5;
     rnd[i * 4] = Math.random();
     rnd[i * 4 + 1] = Math.random();
     rnd[i * 4 + 2] = Math.random();
-    rnd[i * 4 + 3] = Math.pow(Math.random(), 2.2);
+    rnd[i * 4 + 3] = Math.pow(Math.random(), 2.0);
   }
   const mkBuf = (data, usage) => {
     const b = gl.createBuffer();
@@ -99,7 +101,6 @@ export function createParticleField(canvas, opts = {}) {
   });
   gl.bindBuffer(gl.TRANSFORM_FEEDBACK_BUFFER, null);
 
-  /* —— 形状纹理 —— */
   const shapeTex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, shapeTex);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
@@ -129,7 +130,6 @@ export function createParticleField(canvas, opts = {}) {
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, TEX_W, ROWS * shapes.length, 0, gl.RGBA, gl.FLOAT, data);
   }
 
-  /* —— 相机 / 尺寸 —— */
   const proj = new Float32Array(16), viewM = new Float32Array(16);
   const cam = { x: 0, y: 0 };
   let basis = null, eye = [0, 0, camZ];
@@ -158,25 +158,22 @@ export function createParticleField(canvas, opts = {}) {
     return [eye[0] + d[0] * t, eye[1] + d[1] * t, 0];
   }
 
-  /* —— 状态 —— */
   const S = {
-    from: 0, to: 0, switchT: 99,
-    intensity: 0, intensityTarget: 1, fade: 0,
-    mouseOn: 0, mouse: [0, 0, 0], mouseVel: [0, 0, 0], mouseUv: [0.5, 0.5],
+    from: 0, to: 0, switchT: 99, snapped: true,
+    intensity: 0, intensityTarget: 1, fade: 0, scrollFade: 1, scrollFadeTarget: 1,
+    mouseOn: 0, mouse: [0, 0, 0], mouseVel: [0, 0, 0],
     shock: [0, 0, 0, -1],
-    frozen: false, time: 0, noise: 0.4,
+    frozen: false, time: 0, noise: 0.32,
     frames: 0, slowAcc: 0, lost: false,
   };
   let read = 0;
 
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.lost = true; onLost && onLost(); });
 
-  /* 形变包络：0 → 1（快速）→ 保持 → 0（缓慢），驱动「形变期间多数粒子隐去」 */
-  function transitEnvelope(t) {
-    if (t > 4) return 0;
-    const rise = Math.min(t / 0.3, 1);
-    const f = 1 - Math.min(Math.max((t - 2.0) / 1.6, 0), 1);
-    return rise * f * f * (3 - 2 * f);
+  function transitAlpha(t) {
+    if (t >= SETTLE_T) return 1;
+    if (t < DISSOLVE_T) return 1 - smoothstep(0, DISSOLVE_T, t);
+    return smoothstep(DISSOLVE_T, SETTLE_T, t);
   }
 
   function frame(dt, p) {
@@ -184,25 +181,29 @@ export function createParticleField(canvas, opts = {}) {
     dt = Math.min(Math.max(dt || 0, 1 / 240), 1 / 30);
     S.time += dt;
     S.switchT += dt;
-    S.fade = Math.min(1, S.fade + dt / 1.8);
-    S.intensity += (S.intensityTarget - S.intensity) * (1 - Math.exp(-dt * 2));
+    S.fade = Math.min(1, S.fade + dt / 1.4);
+    S.intensity += (S.intensityTarget - S.intensity) * (1 - Math.exp(-dt * 2.5));
+    S.scrollFade += (S.scrollFadeTarget - S.scrollFade) * (1 - Math.exp(-dt * 6));
 
-    /* 自适应画质：第 30–150 帧统计慢帧比例 */
+    let snapNow = 0;
+    if (!S.snapped && S.switchT >= DISSOLVE_T) {
+      S.snapped = true;
+      snapNow = 1;
+    }
+
     S.frames++;
     if (S.frames > 30 && S.frames <= 150) {
       if (dt > 1 / 45) S.slowAcc++;
       if (S.frames === 150 && S.slowAcc > 50 && dprLimit > 1) { dprLimit = 1; resize(); }
     }
 
-    /* 相机轻微视差 */
-    const tx = p ? p.nx * 0.45 : 0, ty = p ? -p.ny * 0.28 : 0;
+    const tx = p ? p.nx * 0.36 : 0, ty = p ? -p.ny * 0.22 : 0;
     const ck = 1 - Math.exp(-dt * 2);
     cam.x += (tx - cam.x) * ck;
     cam.y += (ty - cam.y) * ck;
     eye = [cam.x, cam.y, camZ];
     basis = lookAt(viewM, eye, [0, 0, 0], [0, 1, 0]);
 
-    /* 指针 → 世界坐标 */
     if (p) {
       const active = p.inside && p.idle < 2 ? 1 : 0;
       const want = active * (0.35 + Math.min((p.speed || 0) / 1600, 1) * 0.65);
@@ -215,9 +216,8 @@ export function createParticleField(canvas, opts = {}) {
         S.mouseVel[i] += (v - S.mouseVel[i]) * k;
       }
       S.mouse = w;
-      S.mouseUv = [p.x / W, 1 - p.y / H];
     }
-    if (S.shock[3] >= 0) { S.shock[3] += dt; if (S.shock[3] > 2.6) S.shock[3] = -1; }
+    if (S.shock[3] >= 0) { S.shock[3] += dt; if (S.shock[3] > 2.4) S.shock[3] = -1; }
 
     /* —— 1. 模拟 —— */
     if (!S.frozen) {
@@ -239,6 +239,8 @@ export function createParticleField(canvas, opts = {}) {
       gl.uniform3fv(u.uOffFrom, a.off);
       gl.uniform3fv(u.uOffTo, b.off);
       gl.uniform1f(u.uSwitch, S.switchT);
+      gl.uniform1f(u.uDissolve, DISSOLVE_T);
+      gl.uniform1f(u.uSnap, snapNow);
       gl.uniform1f(u.uTime, S.time);
       gl.uniform1f(u.uDt, dt);
       gl.uniform1f(u.uNoise, S.noise);
@@ -265,19 +267,19 @@ export function createParticleField(canvas, opts = {}) {
     gl.useProgram(bg.p);
     gl.uniform2f(bg.u.uRes, canvas.width, canvas.height);
     gl.uniform1f(bg.u.uTime, S.time);
-    gl.uniform2fv(bg.u.uMouse, S.mouseUv);
     gl.bindVertexArray(null);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
-    /* —— 3. 粒子（加色混合） —— */
+    /* —— 3. 粒子 —— */
     gl.useProgram(draw.p);
     gl.uniformMatrix4fv(draw.u.uProj, false, proj);
     gl.uniformMatrix4fv(draw.u.uView, false, viewM);
-    gl.uniform1f(draw.u.uSize, 2.1 * DPR);
+    gl.uniform1f(draw.u.uSize, 2.0 * DPR);
     gl.uniform1f(draw.u.uTime, S.time);
     gl.uniform1f(draw.u.uIntensity, S.intensity);
-    gl.uniform1f(draw.u.uTransit, transitEnvelope(S.switchT));
+    gl.uniform1f(draw.u.uTransitAlpha, transitAlpha(S.switchT));
     gl.uniform1f(draw.u.uFade, S.fade);
+    gl.uniform1f(draw.u.uScrollFade, S.scrollFade);
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.ONE, gl.ONE);
     gl.bindVertexArray(vao[read]);
@@ -301,13 +303,20 @@ export function createParticleField(canvas, opts = {}) {
     frame,
     resize,
     rebuild: () => resize(true),
+    setScrollFade(v) { S.scrollFadeTarget = Math.max(0, Math.min(1, v)); },
     setShape(name, intensity) {
       if (intensity != null) S.intensityTarget = intensity;
       const i = index.get(name);
       if (i == null || i === S.to) return false;
-      S.from = S.to;
-      S.to = i;
-      S.switchT = 0;
+      if (S.switchT < DISSOLVE_T) {
+        S.to = i;
+        S.snapped = false;
+      } else {
+        S.from = S.to;
+        S.to = i;
+        S.switchT = 0;
+        S.snapped = false;
+      }
       return true;
     },
     shock(sx, sy) {
@@ -315,7 +324,6 @@ export function createParticleField(canvas, opts = {}) {
       S.shock = [w[0], w[1], 0, 0];
     },
     freeze(v) { S.frozen = v; },
-    /* 调试：读回前 n 个粒子的位置 */
     debugRead(n = 4) {
       const out = new Float32Array(n * 3);
       gl.bindBuffer(gl.ARRAY_BUFFER, posB[read]);

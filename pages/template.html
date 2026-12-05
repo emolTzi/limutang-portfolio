@@ -3,28 +3,28 @@
   新页面模板：复制本文件并改名（例如 pages/video.html），然后：
   1. 改 <title> 与 description
   2. 在 <main> 里手写内容；可直接使用 main.css 里的样式类：
-     .wrap / .sub-hero / .sub-title / .sub-lead / .sub-grid / .chips / .tags / .lbtn / [data-reveal] / [data-tilt] / [data-magnetic]
-  3. body 的 data-gl 选背景粒子形状：name sphere galaxy wave nebula planet helix tunnel hello（留空 = 不要粒子）
+     .wrap / .sub-hero / .sub-title / .sub-lead / .sub-grid / .chips / .tags / .lbtn / [data-reveal] / [data-magnetic]
+  3. body 的 data-gl 选背景粒子形状：ambient / name / sphere / galaxy / wave / nebula / planet / helix / tunnel（留空 = 不要粒子）
   4. 在 assets/js/content.js 的 portal 里加一张入口卡片，href 填 'pages/你的页面.html'
 -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>页面标题 — 李牧唐</title>
-  <meta name="description" content="页面描述" />
-  <meta name="theme-color" content="#06070a" />
+  <title>页面标题 — Tzi</title>
+  <meta name="description" content="Tzi (emolTzi) 工作室延伸页面" />
+  <meta name="theme-color" content="#07080b" />
   <link rel="icon" type="image/svg+xml" href="../assets/img/favicon.svg" />
   <link rel="stylesheet" media="print" onload="this.media='all'"
         href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap" />
   <link rel="stylesheet" href="../assets/css/main.css" />
   <script type="module" src="../assets/js/page.js"></script>
 </head>
-<body data-gl="nebula" data-gl-intensity="0.5">
+<body data-gl="ambient" data-gl-intensity="0.24">
   <canvas class="stage" id="stage" aria-hidden="true"></canvas>
   <main id="app" class="sub">
     <section class="sub-hero wrap">
-      <a class="sub-back mono" href="../index.html#portal" data-cursor="返回">← 返回主页 · 传送门</a>
+      <a class="sub-back mono" href="../index.html#portal" data-cursor="返回">← 返回主页 · 全站入口</a>
       <p class="mono sub-kicker" data-reveal>分类 · 年份</p>
       <h1 class="sub-title" data-reveal>页面标题<span class="latin">English Subtitle</span></h1>
       <p class="sub-lead" data-reveal>一段简介文字。</p>
@@ -33,7 +33,6 @@
       <p>在这里放视频、作品、文章……</p>
     </section>
   </main>
-  <canvas class="trail" id="trail" aria-hidden="true"></canvas>
   <div class="cursor" id="cursor" aria-hidden="true">
     <div class="cursor__ring"><span class="cursor__label"></span></div>
     <div class="cursor__dot"></div>
