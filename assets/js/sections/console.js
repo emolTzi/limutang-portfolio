@@ -1,6 +1,4 @@
-/* console.js — 智能体控制台（Ctrl/⌘ + K 或 / 打开）
-   查询工作室档案、切换章节、手动调度 WebGL 粒子形态；
-   stop / start 跨重启持久生效，致敬 OPC 行为规范。 */
+/* console.js — moltoken（摩尔词元）命令控制台（Ctrl/⌘ + K 或 / 打开） */
 import { scroll, scrollToEl } from '../core/scroll.js';
 import { copyText } from './chrome.js';
 
@@ -35,10 +33,10 @@ export function initConsole(C, api) {
   const CMD = {
     help: () => [
       'help                 查看全部指令',
-      'whoami               关于 Tzi（emolTzi）',
-      'services | works     商业服务 / 精选作品',
-      'bots | lab           多智能体编队 / 实验室',
-      'skills               技术栈矩阵',
+      'whoami               关于 moltoken（摩尔词元）与创始人 Tzi',
+      'works | services     定制作品 / 商业服务',
+      'about                前往 OPC 原理与创始人详情页',
+      'bots | skills        多智能体编队 / 技术栈矩阵',
       'contact | copy       合作联系 / 复制邮箱',
       `goto <章节>          ${ids.join(' / ')}`,
       `shape <形状|auto>    ${(api.field ? api.field.names : []).join(' / ')}`,
@@ -47,20 +45,24 @@ export function initConsole(C, api) {
       'clear | exit',
     ],
     whoami: () => [
-      `${P.name}（${P.nameZh} / ${P.handle}）· ${P.role}`,
-      `${P.tagline}`,
+      `${C.site.brand}（${C.site.brandZh}）— AI 与数字产品定制 OPC`,
+      `创始人：${P.name}（${P.nameZh} / ${P.handle}）`,
+      `定位：${P.tagline}`,
       `方向：${P.focus.join(' / ')}`,
-      `坐标：${P.school}${P.college} · ${P.major} · ${P.city}`,
     ],
-    services: () => C.about.services.map((s) => `[${s.index}] ${s.title} — ${s.deliverable}`),
     works: () => C.works.map((w) => `[${w.index}] ${w.title}（${w.titleLatin}）— ${w.kicker}`),
+    services: () => C.services.items.map((s) => `[${s.index}] ${s.title} — ${s.deliverable}`),
+    about: () => {
+      close();
+      location.href = 'pages/about.html';
+      return '→ pages/about.html';
+    },
     bots: () => [
       `≈${C.agents.total} 个 AI bot · ${C.agents.lines.map((l) => l.name).join(' / ')}`,
       `原则：${C.agents.principle}`,
       ...C.agents.rules.map((r, i) => `R.${String(i + 1).padStart(2, '0')} ${r.title}`),
     ],
-    lab: () => C.lab.prototypes.map((c) => `[${c.index}] ${c.work} · ${c.badge}（${c.status}）`),
-    skills: () => C.lab.stackGroups.map((g) => `${g.title}：${g.items.join('、')}`),
+    skills: () => C.aboutPage.stackGroups.map((g) => `${g.title}：${g.items.join('、')}`),
     contact: () => [
       `状态  ${P.availability}`,
       `邮箱  ${P.email}`,
@@ -90,7 +92,6 @@ export function initConsole(C, api) {
     exit: () => { close(); return null; },
   };
   CMD.projects = CMD.works;
-  CMD.contests = CMD.lab;
   CMD.email = CMD.contact;
 
   async function run(raw) {
@@ -114,7 +115,7 @@ export function initConsole(C, api) {
     requestAnimationFrame(() => root.classList.add('is-open'));
     if (!greeted) {
       greeted = true;
-      print([`emolTzi@studio · ${P.name} 命令控制台`, '输入 help 查看指令；Esc 关闭。'], 'dim');
+      print([`${C.site.brand} · ${C.site.brandZh} 控制台（Founder: ${P.name}）`, '输入 help 查看指令；Esc 关闭。'], 'dim');
     }
     setTimeout(() => input.focus(), 60);
   }

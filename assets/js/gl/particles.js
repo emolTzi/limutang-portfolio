@@ -1,12 +1,11 @@
 /* particles.js — 原生 WebGL2 粒子场（零依赖）
    · Transform Feedback 双缓冲 GPU 模拟
-   · 两段式「消散 → 隐身重排 → 就近显形」过渡：彻底消除切屏时粒子满屏乱飞的问题
-   · 支持 scrollFade（随滚动柔和隐退） */
+   · 两段式「错峰星尘消散 → 隐身重排 → 就近凝结」过渡，彻底消除切屏满屏飞线 */
 import { SIM_VS, SIM_FS, DRAW_VS, DRAW_FS, QUAD_VS, BG_FS, TEX_W } from './glsl.js';
 import { perspective, lookAt, euler3, DEG } from './math.js';
 
-const DISSOLVE_T = 0.42;
-const SETTLE_T = 1.32;
+const DISSOLVE_T = 0.38;
+const SETTLE_T = 1.25;
 
 function compile(gl, type, src) {
   const s = gl.createShader(type);
@@ -31,11 +30,6 @@ function program(gl, vs, fs, varyings) {
   }
   return { p, u };
 }
-
-const smoothstep = (e0, e1, x) => {
-  const t = Math.min(Math.max((x - e0) / (e1 - e0), 0), 1);
-  return t * t * (3 - 2 * t);
-};
 
 export function createParticleField(canvas, opts = {}) {
   const { shapes = [], count = 16384, dprCap = 1.5, fov = 35, camZ = 10, onLost } = opts;
@@ -163,18 +157,12 @@ export function createParticleField(canvas, opts = {}) {
     intensity: 0, intensityTarget: 1, fade: 0, scrollFade: 1, scrollFadeTarget: 1,
     mouseOn: 0, mouse: [0, 0, 0], mouseVel: [0, 0, 0],
     shock: [0, 0, 0, -1],
-    frozen: false, time: 0, noise: 0.32,
+    frozen: false, time: 0, noise: 0.18,
     frames: 0, slowAcc: 0, lost: false,
   };
   let read = 0;
 
   canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); S.lost = true; onLost && onLost(); });
-
-  function transitAlpha(t) {
-    if (t >= SETTLE_T) return 1;
-    if (t < DISSOLVE_T) return 1 - smoothstep(0, DISSOLVE_T, t);
-    return smoothstep(DISSOLVE_T, SETTLE_T, t);
-  }
 
   function frame(dt, p) {
     if (S.lost) return;
@@ -274,10 +262,12 @@ export function createParticleField(canvas, opts = {}) {
     gl.useProgram(draw.p);
     gl.uniformMatrix4fv(draw.u.uProj, false, proj);
     gl.uniformMatrix4fv(draw.u.uView, false, viewM);
-    gl.uniform1f(draw.u.uSize, 2.0 * DPR);
+    gl.uniform1f(draw.u.uSize, (view.portrait ? 1.65 : 2.35) * DPR);
     gl.uniform1f(draw.u.uTime, S.time);
     gl.uniform1f(draw.u.uIntensity, S.intensity);
-    gl.uniform1f(draw.u.uTransitAlpha, transitAlpha(S.switchT));
+    gl.uniform1f(draw.u.uSwitch, S.switchT);
+    gl.uniform1f(draw.u.uDissolve, DISSOLVE_T);
+    gl.uniform1f(draw.u.uSettle, SETTLE_T);
     gl.uniform1f(draw.u.uFade, S.fade);
     gl.uniform1f(draw.u.uScrollFade, S.scrollFade);
     gl.enable(gl.BLEND);

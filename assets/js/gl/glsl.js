@@ -1,7 +1,7 @@
 /* glsl.js — 着色器源码
-   SIM : Transform Feedback 物理模拟（临界阻尼弹簧 + 柔和旋度漂移 + 指针拨动 + 两段式消散/重聚）
-   DRAW: 点精灵渲染（速度抑制 + 两段式过渡透明度 uTransitAlpha）
-   BG  : 克制的静态工作室暗场渐变与微弱胶片颗粒（不再随鼠标乱飞光斑） */
+   SIM : Transform Feedback 物理模拟（临界阻尼弹簧 + 旋度漂移 + 指针拨动 + 两段式消散/凝结）
+   DRAW: 点精灵渲染（速度抑制 + 按粒子错峰星尘消散/凝结透明度）
+   BG  : 深曜石工作室暗场渐变与微弱胶片颗粒（静谧克制，不抢主体） */
 
 export const TEX_W = 256;
 
@@ -90,9 +90,9 @@ vec3 place(int s, float spin, mat3 rot, vec3 off, float wave){
 void main(){
   vec3 targetTo = place(uTo, uSpinTo, uRotTo, uOffTo, uWaveTo);
 
-  /* 中点瞬移重排：此时粒子透明度为 0，直接把粒子就近分布到新目标点附近，彻底避免满屏乱飞 */
+  /* 中点隐身重排：所有粒子此时已淡出至透明，直接就近落入新形状邻域 */
   if(uSnap > 0.5){
-    vec3 spread = (aRand.xyz - 0.5) * vec3(0.55, 0.45, 0.65);
+    vec3 spread = (aRand.xyz - 0.5) * vec3(0.32, 0.28, 0.42);
     vPos = targetTo + spread;
     vVel = vec3(0.0);
     return;
@@ -100,9 +100,9 @@ void main(){
 
   vec3 p = aPos, v = aVel;
   if(uSwitch < uDissolve){
-    /* 第一阶段：原地温和散开消融，不往下一形状长途飞行 */
+    /* 第一阶段：原地温和散开消散，避免粒子跨屏乱飞 */
     vec3 targetFrom = place(uFrom, uSpinFrom, uRotFrom, uOffFrom, uWaveFrom);
-    vec3 expand = (aRand.xyz - 0.5) * 0.7;
+    vec3 expand = (aRand.xyz - 0.5) * 0.35;
     vec3 f = (targetFrom + expand - p) * 2.5 + drift(p * 0.35 + vec3(0.0, 0.0, uTime * 0.1)) * (uNoise * 1.4);
     v += f * uDt;
     v *= exp(-uDt * 4.2);
@@ -112,7 +112,7 @@ void main(){
   }
 
   /* 正常态 & 第二阶段：临界阻尼弹簧平滑落位 */
-  float stiff = mix(4.8, 7.6, aRand.y);
+  float stiff = mix(7.5, 11.5, aRand.y);
   vec3 f = (targetTo - p) * stiff;
   f += drift(p * 0.28 + vec3(0.0, 0.0, uTime * 0.045)) * uNoise;
 
@@ -150,7 +150,7 @@ layout(location=0) in vec3 aPos;
 layout(location=1) in vec3 aVel;
 layout(location=2) in vec4 aRand;
 uniform mat4 uProj, uView;
-uniform float uSize, uTime, uIntensity, uTransitAlpha, uFade, uScrollFade;
+uniform float uSize, uTime, uIntensity, uSwitch, uDissolve, uSettle, uFade, uScrollFade;
 out vec3 vColor;
 void main(){
   vec4 mv=uView*vec4(aPos,1.0);
@@ -165,15 +165,19 @@ void main(){
   vec3 c=mix(ivory,gold,step(0.86,aRand.y)*0.55+smoothstep(0.8,3.2,speed)*0.18);
   c=mix(c,slate,step(0.975,aRand.y)*0.5);
 
-  /* 移动过快时适度压暗 + 两段式消散重聚透明度 */
+  /* 按粒子错峰的星尘两段式消散/凝结：uSwitch == uDissolve 时保证全部透明 */
+  float outAlpha=1.0-smoothstep(aRand.x*0.14, uDissolve-0.02, uSwitch);
+  float inAlpha=smoothstep(uDissolve+aRand.x*0.18, uSettle, uSwitch);
+  float transitAlpha=mix(outAlpha, inAlpha, step(uDissolve, uSwitch));
+
   float moving=smoothstep(0.25,2.2,speed);
-  float alpha=mix(1.0,0.22,moving)*uTransitAlpha;
+  float alpha=mix(1.0,0.22,moving)*transitAlpha;
 
   float tw=0.86+0.14*sin(uTime*(0.7+aRand.z*1.3)+aRand.x*50.0);
   float fog=smoothstep(40.0,6.0,depth);
   vec2 ndc=gl_Position.xy/max(gl_Position.w,1e-3);
   float vig=1.0-smoothstep(0.7,1.45,length(ndc*vec2(0.9,1.0)));
-  vColor=c*(0.28+0.48*aRand.w)*tw*fog*vig*alpha*uIntensity*uFade*uScrollFade;
+  vColor=c*(0.42+0.58*aRand.w)*tw*fog*vig*alpha*uIntensity*uFade*uScrollFade;
 }`;
 
 export const DRAW_FS = /* glsl */`#version 300 es
@@ -205,10 +209,10 @@ float hash(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 void main(){
   vec2 uv=vUv;
   float asp=uRes.x/uRes.y;
-  /* 静谧深曜石工作室底色：去除鼠标跟随光斑，仅保留克制空间景深与极细胶片颗粒 */
-  vec3 col=vec3(0.025,0.028,0.039);
-  col+=vec3(0.042,0.028,0.012)*smoothstep(1.05,0.0,length((uv-vec2(0.5,0.35))*vec2(asp*0.8,1.0)))*0.7;
-  col+=vec3(0.010,0.020,0.036)*smoothstep(0.95,0.0,length((uv-vec2(0.88,0.92))*vec2(asp,1.0)));
+  /* 深曜石工作室暗场：保持空间景深，无跟随鼠标乱飞的光斑 */
+  vec3 col=vec3(0.024,0.027,0.038);
+  col+=vec3(0.044,0.029,0.013)*smoothstep(1.05,0.0,length((uv-vec2(0.5,0.36))*vec2(asp*0.8,1.0)))*0.72;
+  col+=vec3(0.011,0.022,0.038)*smoothstep(0.95,0.0,length((uv-vec2(0.88,0.92))*vec2(asp,1.0)));
   vec2 c=uv-0.5;
   col*=mix(0.68,1.0,smoothstep(0.98,0.22,length(c*vec2(asp*0.75,1.0))));
   col+=(hash(gl_FragCoord.xy+fract(uTime*5.0)*211.0)-0.5)*0.012;

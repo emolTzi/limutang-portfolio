@@ -1,10 +1,10 @@
-/* main.js — 启动编排
-   渲染内容 → 启动循环与自然滚动 → 等字体（有上限）→ 建粒子场 → 挂载交互模块 → 揭幕 */
+/* main.js — 首页启动编排
+   渲染 moltoken 展示页 → 启动循环与滚动 → 建粒子场 → 挂载交互模块 → 揭幕 */
 import * as C from './content.js';
 import { env } from './core/env.js';
 import { onFrame, start } from './core/loop.js';
 import { pointer } from './core/pointer.js';
-import { initScroll, scroll, scrollToEl } from './core/scroll.js';
+import { initScroll, scrollToEl } from './core/scroll.js';
 import { renderApp } from './sections/render.js';
 import { createParticleField } from './gl/particles.js';
 import { defaultShapes } from './gl/shapes.js';
@@ -12,7 +12,6 @@ import { initCursor } from './fx/cursor.js';
 import { initReveal, initScrub } from './fx/reveal.js';
 import { initMagnetic, initSpot } from './fx/interact.js';
 import { initScrambleHover } from './fx/text.js';
-import { initAgents } from './sections/agents.js';
 import { mountDemos } from './sections/demos.js';
 import { initChrome } from './sections/chrome.js';
 import { initConsole } from './sections/console.js';
@@ -20,15 +19,15 @@ import { initConsole } from './sections/console.js';
 const html = document.documentElement;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-/* 字体样式表异步加载（不阻塞首屏），最多等待 timeout 毫秒 */
 function fontsReady(timeout) {
   const css = new Promise((res) => {
     if (window.__fontCSS) return res();
     document.addEventListener('fontcss', res, { once: true });
   });
   const faces = css.then(() => Promise.all([
-    document.fonts.load('900 100px "Noto Serif SC"', 'Tzi子作品'),
-    document.fonts.load('400 16px "Noto Sans SC"', '中文'),
+    document.fonts.load('700 120px "Space Grotesk"', 'moltokenTzi'),
+    document.fonts.load('700 64px "Noto Sans SC"', '摩尔词元工作室'),
+    document.fonts.load('400 16px "Plus Jakarta Sans"', 'moltoken'),
   ])).catch(() => {});
   return { quick: Promise.race([faces, sleep(timeout)]), full: faces };
 }
@@ -89,10 +88,9 @@ async function boot() {
   initMagnetic();
   initSpot();
   initScrambleHover();
-  initAgents(document.querySelector('.agents__stage'), C.agents);
   mountDemos();
 
-  /* —— 章节切换 + 滚动渐隐：Hero 保留 Tzi 主雕塑，正文段切换为静谧景深微尘 —— */
+  /* —— 章节切换：每章自动调度对应 3D 粒子雕塑 —— */
   const secs = C.sections.map((s) => ({ ...s, el: document.getElementById(s.id) }));
   let active = -1, override = null, overrideAt = 0;
   const api = {
@@ -101,7 +99,6 @@ async function boot() {
       override = name;
       overrideAt = active;
       if (name && field) {
-        field.setScrollFade(1);
         field.setShape(name, name === 'ambient' ? 0.25 : 0.85);
       }
     },
@@ -121,26 +118,15 @@ async function boot() {
       if (override && idx !== overrideAt) override = null;
     }
     if (field) {
-      if (override) {
-        field.setScrollFade(1);
-      } else {
-        field.setShape(secs[idx].gl.shape, secs[idx].gl.intensity);
-        if (idx === 0) {
-          /* 在 Hero 向下滚动时平滑减弱亮度，避免硬切 */
-          const heroFade = 1 - Math.min(0.75, Math.max(0, scroll.y / (vh * 0.55)));
-          field.setScrollFade(heroFade);
-        } else {
-          field.setScrollFade(1);
-        }
-      }
+      if (!override) field.setShape(secs[idx].gl.shape, secs[idx].gl.intensity);
       field.frame(dt, pointer);
     }
   }, 10);
 
-  /* Hero 与深色区点击泛起涟漪 */
+  /* 点击空白处泛起粒子涟漪 */
   addEventListener('pointerdown', (e) => {
     if (!field || e.button !== 0) return;
-    if (e.target.closest('a, button, input, canvas.agents__canvas, .console, .demo, .sec--light')) return;
+    if (e.target.closest('a, button, input, .console, .demo')) return;
     field.shock(e.clientX, e.clientY);
   });
 

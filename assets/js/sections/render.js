@@ -1,7 +1,6 @@
-/* render.js — 把 content.js 渲染成商业编辑风页面结构
-   节奏：深曜石 Hero → 暖象牙编辑带（关于与商业服务）→ 建筑感黑曜石（精选作品）
-        → 深岩灰（多智能体编队）→ 暖象牙编辑带（R&D 实验室与技术矩阵）→ 深曜石（入口与合作） */
-import { splitHTML, scrubHTML } from '../fx/text.js';
+/* render.js — moltoken（摩尔词元）首页展示渲染器
+   结构：moltoken Hero → 精选定制作品 → 定制服务与交付指标 → 公司概览（引导至 pages/about.html）→ 全站入口 → 合作下单 */
+import { splitHTML } from '../fx/text.js';
 
 export const esc = (s = '') => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const pad = (n) => String(n).padStart(2, '0');
@@ -36,83 +35,39 @@ export function linkBtn({ label, href, variant = '' }) {
 export const badge = (b) => `<span class="badge badge--${b.tone}">${b.tone === 'live' ? '<i></i>' : ''}${esc(b.text)}</span>`;
 export const chips = (items, cls = 'chips') => `<ul class="${cls}">${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`;
 
-/* ───────────── 00 Hero ───────────── */
+/* ───────────── 00 Hero（moltoken 品牌首屏） ───────────── */
 function hero(C, s) {
   const p = C.profile;
   return `<section class="hero" id="${s.id}" data-section>
-    <h1 class="sr-only">${esc(p.name)} — ${esc(p.role)}</h1>
-    <div class="hero__fallback" aria-hidden="true">${esc(p.name)}</div>
+    <h1 class="sr-only">${esc(C.site.brand)} ${esc(C.site.brandZh)} — AI 与数字产品定制工作室</h1>
+    <div class="hero__fallback" aria-hidden="true">${esc(C.site.brand)}</div>
     <div class="hero__top">
-      <p class="mono hero__kicker"><span class="hero__dot"></span>${esc(C.site.brand)} Studio · ${C.site.year}</p>
+      <p class="mono hero__kicker"><span class="hero__dot"></span>${esc(C.site.brand)} · ${esc(C.site.brandZh)} · ${C.site.year}</p>
       <p class="mono hero__hint">移动指针拨动粒子 · 点击泛起涟漪</p>
-      <p class="mono hero__kicker hero__kicker--r">ID / ${esc(p.handle)}</p>
+      <p class="mono hero__kicker hero__kicker--r">OPC · Founder ${esc(p.name)}</p>
     </div>
     <div class="hero__bottom">
       <div class="hero__role">
         <p class="hero__avail mono"><span class="live-dot"></span>${esc(p.availability)}</p>
-        <h2 class="hero__title">${splitHTML(p.role)}</h2>
+        <h2 class="hero__title">${splitHTML('AI 与数字产品定制工作室')}</h2>
         <p class="hero__tagline">${esc(p.tagline)}</p>
         <div class="hero__cta">
-          ${linkBtn({ label: '预约商业合作', href: '#contact', variant: 'primary' })}
-          ${linkBtn({ label: '查看精选作品', href: '#works' })}
+          ${linkBtn({ label: '浏览定制作品', href: '#works', variant: 'primary' })}
+          ${linkBtn({ label: '了解 OPC 原理与创始人', href: 'pages/about.html' })}
         </div>
       </div>
       <dl class="hero__meta">
-        <div><dt class="mono">Identity</dt><dd>${esc(p.name)} · ${esc(p.nameZh)} · ${esc(p.handle)}</dd></div>
-        <div><dt class="mono">Focus</dt><dd>${p.focus.slice(0, 2).map(esc).join(' / ')}</dd></div>
-        <div><dt class="mono">Base</dt><dd>${esc(p.city)} · UTC+8</dd></div>
+        <div><dt class="mono">Company</dt><dd>${esc(C.site.brand)} · ${esc(C.site.brandZh)}</dd></div>
+        <div><dt class="mono">Capabilities</dt><dd>${p.focus.slice(0, 2).map(esc).join(' / ')}</dd></div>
+        <div><dt class="mono">Founder</dt><dd>${esc(p.name)}（${esc(p.nameZh)} / ${esc(p.handle)}）</dd></div>
       </dl>
     </div>
-    <a class="hero__scroll" href="#about" data-cursor="向下"><span class="mono">Scroll</span><i></i></a>
+    <a class="hero__scroll" href="#works" data-cursor="作品"><span class="mono">Works</span><i></i></a>
   </section>`;
 }
 
-/* ───────────── 01 About & Commercial Services（暖象牙编辑带） ───────────── */
-function about(C, s) {
-  const sc = scrubHTML(C.about.statement);
-  return `<section class="sec sec--light about" id="${s.id}" data-section>
-    <div class="wrap">
-      ${head(s, '关于与商业服务', '不堆砌概念与中间层，直接以 AI 工程系统交付具备商业闭环的数字产品。')}
-      <p class="statement" data-scrub style="--n:${sc.n}">${sc.html}</p>
-      <div class="about__grid">
-        <div class="about__text" data-reveal>
-          ${C.about.body.map((t) => `<p>${esc(t)}</p>`).join('')}
-          <p class="mono about__label">核心驱动栈 / Core Drivers</p>
-          ${chips(C.about.tools)}
-        </div>
-        <ul class="stats" data-reveal style="--d:.1s">${C.about.stats.map((st) => `
-          <li class="stat">
-            <span class="stat__num latin" data-count="${st.value}" data-prefix="${esc(st.prefix)}" data-suffix="${esc(st.suffix)}">${esc(st.prefix)}${st.value}${esc(st.suffix)}</span>
-            <span class="stat__label">${esc(st.label)}</span>
-            <span class="stat__note mono">${esc(st.note)}</span>
-          </li>`).join('')}
-        </ul>
-      </div>
-
-      <div class="services" data-reveal>
-        <div class="services__head">
-          <p class="mono services__kicker">Commercial Capabilities · 商业服务范围</p>
-          <a class="services__cta mono" href="#contact">咨询排期与报价 →</a>
-        </div>
-        <div class="services__grid">${C.about.services.map((sv) => `
-          <article class="service-card">
-            <div class="service-card__top">
-              <span class="service-card__icon">${ICONS[sv.icon] || ''}</span>
-              <span class="service-card__idx mono">${sv.index}</span>
-            </div>
-            <h3 class="service-card__title">${esc(sv.title)}</h3>
-            <p class="service-card__latin latin">${esc(sv.latin)}</p>
-            <p class="service-card__desc">${esc(sv.desc)}</p>
-            <p class="service-card__foot mono">${esc(sv.deliverable)}</p>
-          </article>`).join('')}
-        </div>
-      </div>
-    </div>
-  </section>`;
-}
-
-/* ───────────── 作品视觉组件 ───────────── */
-function pipelineSVG() {
+/* ───────────── 作品视觉组件（亦供 pages/about.html 复用） ───────────── */
+export function pipelineSVG() {
   const nodes = [
     ['需求拆解', 'Tzi · 架构决策'], ['AI 研发', 'Codex · Claude Code'], ['测试门禁', 'JUnit · GameTest 3000+'],
     ['生产运维', '翼龙面板 · Docker'], ['增量分发', '阿里云 OSS'], ['社群增长', 'AstrBot · NapCat'],
@@ -144,7 +99,7 @@ function pipelineSVG() {
   </svg>`;
 }
 
-function demosGrid(C) {
+export function demosGrid(C) {
   return `<div class="demos">${C.textbook.demos.map((d) => `
     <a class="demo" href="pages/textbook.html#${d.id}" data-cursor="查看">
       <canvas data-demo="${d.id}" aria-hidden="true"></canvas>
@@ -153,7 +108,29 @@ function demosGrid(C) {
     </a>`).join('')}</div>`;
 }
 
-function terminal(C) {
+export function cosmosSVG() {
+  return `<svg class="cosmos" viewBox="0 0 420 320" role="img" aria-label="创世纪元：物理常数与文明演化轨道图">
+    <defs>
+      <radialGradient id="cosmosCore" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#f7cd8d" stop-opacity="0.95"/>
+        <stop offset="55%" stop-color="#e9a84f" stop-opacity="0.28"/>
+        <stop offset="100%" stop-color="#e9a84f" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <circle cx="210" cy="160" r="88" fill="url(#cosmosCore)"/>
+    <ellipse class="cosmos__ring" cx="210" cy="160" rx="154" ry="52" transform="rotate(-14 210 160)"/>
+    <ellipse class="cosmos__ring cosmos__ring--dash" cx="210" cy="160" rx="116" ry="38" transform="rotate(18 210 160)"/>
+    <ellipse class="cosmos__ring" cx="210" cy="160" rx="74" ry="26" transform="rotate(-4 210 160)"/>
+    <circle cx="210" cy="160" r="10" fill="#ece6da"/>
+    <circle class="cosmos__sat" cx="356" cy="126" r="4.5"/>
+    <circle class="cosmos__sat cosmos__sat--cyan" cx="110" cy="196" r="4"/>
+    <circle class="cosmos__sat" cx="272" cy="144" r="3"/>
+    <text class="cosmos__txt" x="210" y="34" text-anchor="middle">KNOWLEDGE AS PERMISSION · CONSTANTS → LIFE → CIVILIZATION</text>
+    <text class="cosmos__ver" x="210" y="294" text-anchor="middle">Genesis Epoch · Deterministic Engine + LLM Guide</text>
+  </svg>`;
+}
+
+export function terminal(C) {
   const A = C.agents;
   const dragon = A.lines[0];
   const lines = [
@@ -166,18 +143,18 @@ function terminal(C) {
     ['ok', `✓ ${esc(A.principle)}`],
   ];
   return `<div class="term" data-reveal>
-    <div class="term__bar"><i></i><i></i><i></i><span class="mono">tzi-opc · ≈${A.total} agents</span></div>
+    <div class="term__bar"><i></i><i></i><i></i><span class="mono">moltoken-opc · ≈${A.total} agents</span></div>
     <div class="term__body mono">${lines.map(([k, t], i) => `<p class="term__l term__l--${k}" style="--i:${i}">${t}</p>`).join('')}<p class="term__l term__caret" style="--i:${lines.length}">▍</p></div>
   </div>`;
 }
 
-const VISUALS = { pipeline: () => pipelineSVG(), demos: (C) => demosGrid(C), terminal: (C) => terminal(C) };
+const VISUALS = { pipeline: () => pipelineSVG(), demos: (C) => demosGrid(C), cosmos: () => cosmosSVG(), terminal: (C) => terminal(C) };
 
-/* ───────────── 02 Works（自然垂直阅读的商业案例陈列，取消劫持式横滚） ───────────── */
+/* ───────────── 01 Works（产品作品陈列，放在首屏紧随其后） ───────────── */
 function works(C, s) {
-  return `<section class="sec sec--dark works" id="${s.id}" data-section>
+  return `<section class="sec works" id="${s.id}" data-section>
     <div class="wrap">
-      ${head(s, '精选商业案例', '经过真实生产环境与商业变现检验的代表项目——从代码到营收的完整工程交付。')}
+      ${head(s, '精选定制作品', '摩尔词元（moltoken）已上线与交付的代表性数字产品——用成品说话。')}
       <div class="works__list">${C.works.map((w, idx) => `
         <article class="work-case${idx % 2 ? ' work-case--alt' : ''}" id="work-${w.id}" data-reveal>
           <div class="work__body">
@@ -200,70 +177,67 @@ function works(C, s) {
   </section>`;
 }
 
-/* ───────────── 03 Agents（深岩灰交互指挥台） ───────────── */
-function agents(C, s) {
-  const A = C.agents;
-  return `<section class="sec sec--slate agents" id="${s.id}" data-section>
+/* ───────────── 02 Services（商业定制能力与交付指标） ───────────── */
+function services(C, s) {
+  const S = C.services;
+  return `<section class="sec services-sec" id="${s.id}" data-section>
     <div class="wrap">
-      ${head(s, '多智能体编队', `约 ${A.total} 个 AI 智能体按三条业务线分权运转；${esc(A.principle)}，核心架构决策与不可逆高危操作由 ${esc(A.root.label)} 亲自审批。`)}
-      <div class="agents__stage" data-reveal>
-        <canvas class="agents__canvas" role="img" aria-label="多智能体组织拓扑（可拖拽、可点击）"></canvas>
-        <ul class="agents__legend">${A.lines.map((l) => `<li style="--c:${l.color}"><i></i><span>${esc(l.name)}</span><em class="mono">${1 + l.roles.length + l.extra}</em></li>`).join('')}</ul>
-        <div class="agents__count"><span class="latin">≈${A.total}</span><span class="mono">AI Agents · ${A.lines.length} Lines</span></div>
-        <p class="agents__tip mono">拖拽节点 · 悬停查看汇报链 · 点击协调中枢下发指令脉冲</p>
-        <div class="agents__card" data-agent-card hidden><b></b><span></span></div>
-      </div>
-      <ol class="rules">${A.rules.map((r, i) => `<li class="rule" data-reveal style="--d:${(i * 0.06).toFixed(2)}s"><span class="mono">R.${pad(i + 1)}</span><b>${esc(r.title)}</b><em class="latin">${esc(r.latin)}</em></li>`).join('')}</ol>
-    </div>
-  </section>`;
-}
-
-/* ───────────── 04 R&D Lab & Tech Matrix（暖象牙编辑带） ───────────── */
-function lab(C, s) {
-  const L = C.lab;
-  return `<section class="sec sec--light lab" id="${s.id}" data-section>
-    <div class="wrap">
-      ${head(s, '实验室与技术矩阵', '围绕空间交互、AI 穿戴设备与系统工程的持续研发探索，持续将前沿原型转化为可用产品。')}
-      <div class="lab__grid">${L.prototypes.map((c, i) => `
-        <article class="lab-card" data-reveal style="--d:${(i * 0.07).toFixed(2)}s">
-          <div class="lab-card__top">
-            <span class="lab-card__idx latin">${c.index}</span>
-            <span class="badge badge--live-light"><i></i>${esc(c.status)}</span>
+      ${head(s, '商业定制服务', S.lead)}
+      <div class="services__grid" data-reveal>${S.items.map((sv) => `
+        <article class="service-card">
+          <div class="service-card__top">
+            <span class="service-card__icon">${ICONS[sv.icon] || ''}</span>
+            <span class="service-card__idx mono">${sv.index}</span>
           </div>
-          <p class="lab-card__badge mono">${esc(c.badge)}</p>
-          <p class="lab-card__track mono">${esc(c.track)}</p>
-          <h3 class="lab-card__title">${esc(c.work)}</h3>
-          <p class="lab-card__desc">${esc(c.desc)}</p>
-          <p class="lab-card__role">${esc(c.role)}</p>
-          ${c.tags.length ? chips(c.tags, 'tags tags--light') : ''}
-          ${c.href ? `<div class="lab-card__link">${linkBtn({ label: '体验原型', href: c.href })}</div>` : ''}
+          <h3 class="service-card__title">${esc(sv.title)}</h3>
+          <p class="service-card__latin latin">${esc(sv.latin)}</p>
+          <p class="service-card__desc">${esc(sv.desc)}</p>
+          <p class="service-card__foot mono">${esc(sv.deliverable)}</p>
         </article>`).join('')}
       </div>
-
-      <div class="matrix" data-reveal>
-        <div class="matrix__head">
-          <p class="mono matrix__kicker">Technology Matrix · 工程能力图谱</p>
-        </div>
-        <div class="stack-grid">${L.stackGroups.map((g, i) => `
-          <article class="skill">
-            <span class="skill__idx mono">${pad(i + 1)} / ${pad(L.stackGroups.length)}</span>
-            <h3>${esc(g.title)}</h3>
-            <p class="skill__latin latin">${esc(g.latin)}</p>
-            ${chips(g.items)}
-          </article>`).join('')}
-        </div>
-      </div>
-
-      <div class="credential" data-reveal>
-        <span class="mono credential__tag">Background</span>
-        <p class="credential__main"><strong>${esc(L.credential.school)}</strong><span class="latin">${esc(L.credential.schoolLatin)}</span></p>
-        <p class="credential__sub mono">${esc(L.credential.detail)}</p>
-      </div>
+      <ul class="stats stats--row" data-reveal style="--d:.1s">${S.stats.map((st) => `
+        <li class="stat">
+          <span class="stat__num latin" data-count="${st.value}" data-prefix="${esc(st.prefix)}" data-suffix="${esc(st.suffix)}">${esc(st.prefix)}${st.value}${esc(st.suffix)}</span>
+          <span class="stat__label">${esc(st.label)}</span>
+          <span class="stat__note mono">${esc(st.note)}</span>
+        </li>`).join('')}
+      </ul>
     </div>
   </section>`;
 }
 
-/* ───────────── 05 Portal（入口索引） ───────────── */
+/* ───────────── 03 Company（公司概览 → 引导深入了解 OPC 原理与创始人 Tzi） ───────────── */
+function company(C, s) {
+  const M = C.company;
+  return `<section class="sec company-sec" id="${s.id}" data-section>
+    <div class="wrap">
+      ${head(s, '关于摩尔词元', '先体验我们交付的作品与服务，再决定是否深入后台运作原理与创始人背景。')}
+      <article class="company-gateway" data-reveal>
+        <div class="company-gateway__main">
+          <p class="mono company-gateway__tag">${esc(M.name)} · ${esc(M.nameZh)} · One-Person Company</p>
+          <h3 class="company-gateway__title">${esc(M.headline)}</h3>
+          <p class="company-gateway__desc">${esc(M.summary)}</p>
+          <ul class="company-gateway__list">${M.highlights.map((h) => `<li><i></i><span>${esc(h)}</span></li>`).join('')}</ul>
+          <div class="company-gateway__actions">
+            ${linkBtn({ label: M.ctaLabel, href: M.ctaHref, variant: 'primary' })}
+            ${linkBtn({ label: '直接咨询合作', href: '#contact' })}
+          </div>
+        </div>
+        <div class="company-gateway__aside">
+          <div class="company-gateway__card">
+            <span class="mono">Founder &amp; Architect</span>
+            <strong>${esc(C.profile.name)} · ${esc(C.profile.nameZh)}</strong>
+            <span class="mono">ID / ${esc(C.profile.handle)}</span>
+            <p>负责产品定义、核心架构与最终验收；所有多智能体拓扑、工程规范与研发原理均在详情页完整开放查阅。</p>
+            <a class="company-gateway__link mono" href="${esc(M.ctaHref)}">pages/about.html →</a>
+          </div>
+        </div>
+      </article>
+    </div>
+  </section>`;
+}
+
+/* ───────────── 04 Portal（入口索引） ───────────── */
 export function gate(g, i, preview = '') {
   const soon = !g.href, ext = isExt(g.href);
   const tag = soon ? 'div' : 'a';
@@ -288,19 +262,19 @@ function featurePreview(C) {
 }
 
 function portal(C, s) {
-  return `<section class="sec sec--dark portal" id="${s.id}" data-section>
+  return `<section class="sec portal" id="${s.id}" data-section>
     <div class="wrap">
-      ${head(s, '全站入口', '产品、开源代码、交互仿真合集与内容频道的统一索引。')}
+      ${head(s, '全站入口', '产品演示、OPC 原理与创始人详情页、开源代码与视频频道的统一导航。')}
       <div class="gates">${C.portal.map((g, i) => gate(g, i, g.feature ? featurePreview(C) : '')).join('')}</div>
     </div>
   </section>`;
 }
 
-/* ───────────── 06 Contact（商业合作收官） ───────────── */
+/* ───────────── 05 Contact（商业合作收官） ───────────── */
 function contact(C, s) {
   const p = C.profile;
   const ct = C.contact;
-  return `<section class="sec sec--void contact" id="${s.id}" data-section>
+  return `<section class="sec sec--contact contact" id="${s.id}" data-section>
     <div class="wrap contact__wrap">
       <p class="mono contact__kicker">${s.n} — ${esc(ct.kicker)}</p>
       <h2 class="contact__title is-split" data-reveal>
@@ -310,20 +284,21 @@ function contact(C, s) {
       <button class="contact__mail latin" type="button" data-copy="${esc(p.email)}" data-cursor="复制邮箱">${esc(p.email)}<span class="contact__line" aria-hidden="true"></span></button>
       <p class="contact__note">${esc(ct.note)}</p>
       <div class="contact__links">
-        ${linkBtn({ label: '发送合作邮件', href: 'mailto:' + p.email, variant: 'primary' })}
+        ${linkBtn({ label: '向 moltoken 发送邮件', href: 'mailto:' + p.email, variant: 'primary' })}
+        ${linkBtn({ label: '了解创始人 Tzi & OPC 原理', href: 'pages/about.html' })}
         ${linkBtn({ label: 'GitHub · ' + p.handle, href: p.links.github })}
         ${linkBtn({ label: 'B 站频道', href: p.links.bilibili })}
       </div>
     </div>
     <footer class="footer mono">
-      <span>© ${C.site.year} ${esc(p.name)} · ${esc(p.handle)}</span>
-      <span class="footer__mid">Multi-Agent Architecture · WebGL2 · Zero-dependency</span>
+      <span>© ${C.site.year} ${esc(C.site.brand)} · ${esc(C.site.brandZh)}（Founder: ${esc(p.name)} / ${esc(p.handle)}）</span>
+      <span class="footer__mid">AI &amp; Digital Product Customization OPC</span>
       <a href="#hero" data-cursor="顶部">Back to top ↑</a>
     </footer>
   </section>`;
 }
 
-const RENDERERS = { hero, about, works, agents, lab, portal, contact };
+const RENDERERS = { hero, works, services, company, portal, contact };
 
 export function renderApp(root, C) {
   root.innerHTML = C.sections.map((sec, i) => {

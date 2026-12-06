@@ -20,25 +20,30 @@ const gauss = (r) => {
 };
 const TAU = Math.PI * 2;
 
-export const SERIF = '"Noto Serif SC","Source Han Serif SC","Georgia","Times New Roman",serif';
+export const DISPLAY = '"Space Grotesk","Plus Jakarta Sans","Inter","PingFang SC","Microsoft YaHei",sans-serif';
 
-/* —— 文字取样：离屏 canvas 绘字 → 读取像素 → 得到字形内部点集 —— */
-function sampleText(text, vertical, weight, fontFamily = SERIF) {
-  const fs = 220, pad = 28;
-  const chars = [...text];
+/* —— 文字取样：离屏 canvas 绘字 → 读取像素 → 得到干净锐利的几何字形点集 —— */
+function sampleText(text, vertical, weight, fontFamily = DISPLAY, tracking = 0.04) {
+  const fs = 220, pad = 36;
+  const lines = Array.isArray(text) ? text : String(text).split('\n');
+  const chars = [...lines.join('')];
   const c = document.createElement('canvas');
   const ctx = c.getContext('2d', { willReadFrequently: true });
   const font = `${weight} ${fs}px ${fontFamily}`;
   ctx.font = font;
-  const w = vertical ? Math.ceil(fs * 1.25 + pad * 2) : Math.ceil(ctx.measureText(text).width + pad * 2);
-  const h = vertical ? Math.ceil(fs * 1.1 * chars.length + pad * 2) : Math.ceil(fs * 1.35 + pad * 2);
+  if ('letterSpacing' in ctx && !vertical) ctx.letterSpacing = `${Math.round(fs * tracking)}px`;
+  const maxLineW = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
+  const lineH = fs * 1.12;
+  const w = vertical ? Math.ceil(fs * 1.25 + pad * 2) : Math.ceil(maxLineW + pad * 2);
+  const h = vertical ? Math.ceil(fs * 1.1 * chars.length + pad * 2) : Math.ceil(lineH * lines.length + pad * 2);
   c.width = w; c.height = h;
   ctx.font = font;
+  if ('letterSpacing' in ctx && !vertical) ctx.letterSpacing = `${Math.round(fs * tracking)}px`;
   ctx.fillStyle = '#fff';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   if (vertical) chars.forEach((ch, i) => ctx.fillText(ch, w / 2, pad + fs * 1.1 * (i + 0.5)));
-  else ctx.fillText(text, w / 2, h / 2);
+  else lines.forEach((ln, i) => ctx.fillText(ln, w / 2, pad + lineH * (i + 0.5)));
   const data = ctx.getImageData(0, 0, w, h).data;
   const pts = [];
   let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
@@ -62,14 +67,15 @@ export function textShape(name, text, o) {
     offset: o.offset,
     build(n, v) {
       const vertical = !!(o.vertical && o.vertical(v));
-      const s = sampleText(text, vertical, o.weight || 900, o.font || SERIF);
+      const val = typeof text === 'function' ? text(v) : text;
+      const s = sampleText(val, vertical, o.weight || 700, o.font || DISPLAY, o.tracking ?? 0.04);
       const out = new Float32Array(n * 4);
       const r = rng(o.seed || 7);
       if (s.count < 50) return scatter(out, n, r, v);
       const bw = s.maxX - s.minX + 1, bh = s.maxY - s.minY + 1;
       const sc = Math.min(o.maxW(v, vertical) / bw, o.maxH(v, vertical) / bh);
       const cx = (s.minX + s.maxX) / 2, cy = (s.minY + s.maxY) / 2;
-      const dust = Math.floor(n * 0.08);
+      const dust = Math.floor(n * 0.03);
       for (let i = 0; i < n; i++) {
         let x, y, z;
         if (i < n - dust) {
@@ -290,20 +296,31 @@ const tunnel = {
 
 export function defaultShapes() {
   return [
+    textShape('brand', (v) => (v.portrait ? ['mol', 'token'] : 'moltoken'), {
+      weight: 700,
+      font: DISPLAY,
+      tracking: 0.06,
+      maxW: (v) => (v.portrait ? v.visW * 0.78 : Math.min(v.visW * 0.66, v.visH * 1.85)),
+      maxH: (v) => v.visH * (v.portrait ? 0.23 : 0.30),
+      offset: (v) => [0, v.visH * (v.portrait ? 0.25 : 0.08), 0],
+      seed: 17,
+    }),
     textShape('name', 'Tzi', {
-      weight: 900,
-      font: '"Georgia","Noto Serif SC","Times New Roman",serif',
+      weight: 700,
+      font: DISPLAY,
+      tracking: 0.06,
       maxW: (v) => (v.portrait ? v.visW * 0.66 : Math.min(v.visW * 0.5, v.visH * 1.45)),
       maxH: (v) => v.visH * (v.portrait ? 0.26 : 0.36),
       offset: (v) => [0, v.visH * (v.portrait ? 0.15 : 0.075), 0],
     }),
     ambient, sphere, galaxy, wave, nebula, planet, helix, tunnel,
-    textShape('hello', 'Tzi Studio', {
-      weight: 900,
-      font: '"Georgia","Noto Serif SC","Times New Roman",serif',
-      maxW: (v) => (v.portrait ? v.visW * 0.78 : Math.min(v.visW * 0.58, v.visH * 1.4)),
-      maxH: (v) => v.visH * 0.24,
-      offset: (v) => [0, v.visH * 0.12, 0],
+    textShape('hello', 'moltoken', {
+      weight: 700,
+      font: DISPLAY,
+      tracking: 0.05,
+      maxW: (v) => (v.portrait ? v.visW * 0.90 : Math.min(v.visW * 0.66, v.visH * 1.85)),
+      maxH: (v) => v.visH * 0.26,
+      offset: (v) => [0, v.visH * 0.10, 0],
       seed: 9,
     }),
   ];

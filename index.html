@@ -3,33 +3,33 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>Tzi · AI Agent 架构师 &amp; 独立产品构建者</title>
-  <meta name="description" content="Tzi（T子 / emolTzi）个人商业网站 —— AI Agent 架构师与独立产品构建者。专注多智能体系统编排、AI 驱动全栈产品交付与 Web 3D 交互工程。" />
-  <meta name="author" content="Tzi (emolTzi)" />
+  <title>moltoken · 摩尔词元 — AI 与数字产品定制工作室</title>
+  <meta name="description" content="moltoken（摩尔词元）由 Tzi（T子 / emolTzi）创立，是一家专注于互联网 AI 与数字产品定制化生成的 OPC：商业官网、Web 3D 交互、AI 原生应用与定制游戏产品。" />
+  <meta name="author" content="moltoken · Tzi (emolTzi)" />
   <meta name="theme-color" content="#07080b" />
   <meta property="og:type" content="website" />
-  <meta property="og:title" content="Tzi · AI Agent 架构师 &amp; 独立产品构建者" />
-  <meta property="og:description" content="用多智能体系统，把想法直接交付成可上线、可盈利、可持续迭代的商业产品。" />
+  <meta property="og:title" content="moltoken · 摩尔词元 — AI 与数字产品定制工作室" />
+  <meta property="og:description" content="由 AI 与多智能体驱动的互联网数字产品定制 OPC，把想法直接交付成可上线的商业成品。" />
   <link rel="icon" type="image/svg+xml" href="assets/img/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <!-- 字体异步加载：网络不可达时自动回退到系统字体，不会阻塞首屏 -->
   <link id="fontcss" rel="stylesheet" media="print"
-        href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;700&family=Noto+Serif+SC:wght@500;700;900&display=swap"
+        href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Noto+Sans+SC:wght@300;400;500;700;900&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap"
         onload="this.media='all';window.__fontCSS=1;document.dispatchEvent(new Event('fontcss'))"
         onerror="window.__fontCSS=1;document.dispatchEvent(new Event('fontcss'))" />
   <link rel="stylesheet" href="assets/css/main.css" />
   <script type="module" src="assets/js/main.js"></script>
 </head>
 <body>
-  <a class="skip" href="#about">跳到正文</a>
+  <a class="skip" href="#works">跳到作品展示</a>
 
   <div class="loader" id="loader" aria-hidden="true">
     <div class="loader__inner">
-      <p class="loader__mark"><span>T</span><span>z</span><span>i</span></p>
+      <p class="loader__mark"><span>m</span><span>o</span><span>l</span><span>t</span><span>o</span><span>k</span><span>e</span><span>n</span></p>
       <p class="loader__count latin"><span id="loaderCount">000</span></p>
       <div class="loader__bar"><i id="loaderBar"></i></div>
-      <p class="loader__meta mono"><span>Tzi Studio · Initializing</span><span id="loaderStep">boot</span></p>
+      <p class="loader__meta mono"><span>摩尔词元 · Initializing</span><span id="loaderStep">boot</span></p>
     </div>
   </div>
 
@@ -37,20 +37,19 @@
 
   <header class="topbar" id="topbar">
     <a class="brand" href="#hero" data-magnetic data-cursor="顶部">
-      <span class="brand__mark" aria-hidden="true">T</span>
-      <span class="brand__name">Tzi</span>
+      <span class="brand__mark" aria-hidden="true">M</span>
+      <span class="brand__name">moltoken<small class="brand__zh">摩尔词元</small></span>
     </a>
     <nav class="topbar__nav" aria-label="主导航">
-      <a href="#about" data-nav="about">关于</a>
       <a href="#works" data-nav="works">作品</a>
-      <a href="#agents" data-nav="agents">编队</a>
-      <a href="#lab" data-nav="lab">实验室</a>
+      <a href="#services" data-nav="services">定制</a>
       <a href="#portal" data-nav="portal">入口</a>
+      <a href="pages/about.html" data-cursor="详情">关于与原理</a>
     </nav>
     <div class="topbar__actions">
       <span class="topbar__meta mono"><span class="live-dot"></span><span id="clock">KMG --:--:--</span></span>
       <button class="kbd-btn" id="consoleBtn" type="button" data-magnetic data-cursor="控制台"><kbd>Ctrl</kbd><kbd>K</kbd><span>控制台</span></button>
-      <a class="pill-btn" href="#contact" data-magnetic>预约合作</a>
+      <a class="pill-btn" href="#contact" data-magnetic>预约定制</a>
     </div>
   </header>
 
@@ -62,7 +61,7 @@
   <div class="console" id="console" role="dialog" aria-modal="true" aria-label="交互控制台" hidden data-native-scroll>
     <div class="console__backdrop" data-close></div>
     <div class="console__win">
-      <div class="console__bar"><i></i><i></i><i></i><span class="mono">emolTzi@studio — command console</span><button class="console__x mono" type="button" data-close aria-label="关闭">esc</button></div>
+      <div class="console__bar"><i></i><i></i><i></i><span class="mono">moltoken@studio — command console</span><button class="console__x mono" type="button" data-close aria-label="关闭">esc</button></div>
       <div class="console__out mono" id="consoleOut"></div>
       <form class="console__in mono" id="consoleForm"><span class="console__ps">❯</span><input id="consoleInput" autocomplete="off" spellcheck="false" placeholder="输入 help 查看指令" aria-label="控制台指令" /></form>
     </div>
