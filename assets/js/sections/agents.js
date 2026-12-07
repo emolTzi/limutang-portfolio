@@ -10,8 +10,8 @@ const hexA = (hex, a) => {
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 };
 
-export function initAgents(stage, data) {
-  if (!stage) return;
+export function initAgents(stage, data, ui = {}) {
+  if (!stage) return () => {};
   const canvas = stage.querySelector('canvas');
   const card = stage.querySelector('[data-agent-card]');
   const ctx = canvas.getContext('2d');
@@ -50,10 +50,12 @@ export function initAgents(stage, data) {
     canvas.width = Math.round(W * D); canvas.height = Math.round(H * D);
     if (first) layout();
   }
-  new ResizeObserver(resize).observe(canvas);
+  const ro = new ResizeObserver(resize);
+  ro.observe(canvas);
   resize();
 
-  new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0.05 }).observe(stage);
+  const io = new IntersectionObserver((es) => { visible = es[0].isIntersecting; }, { threshold: 0.05 });
+  io.observe(stage);
 
   /* —— 交互 —— */
   let hover = null, drag = null, downAt = null;
@@ -93,12 +95,16 @@ export function initAgents(stage, data) {
     hover = n;
     canvas.style.cursor = n ? 'pointer' : '';
     if (!n) { card.hidden = true; return; }
-    const title = n.kind === 'root' ? `${n.label} · 决策者` : n.kind === 'coord' ? `${n.label} · 协调 bot` : `${n.label || '执行 bot'} · ${n.line.name}`;
-    const text = n.kind === 'root'
-      ? '需求拆解、方案决策、实机测试与验收；不可逆操作须经我批准。点击：向全部协调 bot 下发任务。'
+    const title = n.kind === 'root'
+      ? (ui.rootTitle ? ui.rootTitle(n.label) : `${n.label} · 决策者`)
       : n.kind === 'coord'
-        ? `统筹本线 ${n.kids.length} 个执行 bot，汇总结构化汇报。点击：向本线派发任务。`
-        : '只向本线协调 bot 汇报，不越级、不横向打扰。';
+        ? (ui.coordTitle ? ui.coordTitle(n.label) : `${n.label} · 协调 bot`)
+        : (ui.execTitle ? ui.execTitle(n.label, n.line.name) : `${n.label || '执行 bot'} · ${n.line.name}`);
+    const text = n.kind === 'root'
+      ? (ui.rootText || '需求拆解、方案决策、实机测试与验收；不可逆操作须经我批准。点击：向全部协调 bot 下发任务。')
+      : n.kind === 'coord'
+        ? (ui.coordText ? ui.coordText(n.kids.length) : `统筹本线 ${n.kids.length} 个执行 bot，汇总结构化汇报。点击：向本线派发任务。`)
+        : (ui.execText || '只向本线协调 bot 汇报，不越级、不横向打扰。');
     card.querySelector('b').textContent = title;
     card.querySelector('span').textContent = text;
     card.hidden = false;
@@ -260,10 +266,11 @@ export function initAgents(stage, data) {
     }
   }
 
-  onFrame((t, dt) => {
+  const off = onFrame((t, dt) => {
     if (!visible || !W) return;
     step(Math.min(dt, 1 / 30));
     updatePulses(dt);
     render(t);
   });
+  return () => { off(); ro.disconnect(); io.disconnect(); };
 }

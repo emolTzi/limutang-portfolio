@@ -8,7 +8,8 @@ const store = {
   set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch { /* noop */ } },
 };
 
-export function initConsole(C, api) {
+export function initConsole(initialC, api) {
+  let C = initialC;
   const root = document.getElementById('console');
   const out = document.getElementById('consoleOut');
   const form = document.getElementById('consoleForm');
@@ -28,29 +29,25 @@ export function initConsole(C, api) {
     out.scrollTop = out.scrollHeight;
   };
 
-  const ids = C.sections.map((s) => s.id);
-  const P = C.profile;
   const CMD = {
-    help: () => [
-      'help                 查看全部指令',
-      'whoami               关于 moltoken（摩尔词元）与创始人 Tzi',
-      'works | services     定制作品 / 商业服务',
-      'about                前往 OPC 原理与创始人详情页',
-      'bots | skills        多智能体编队 / 技术栈矩阵',
-      'contact | copy       合作联系 / 复制邮箱',
-      `goto <章节>          ${ids.join(' / ')}`,
-      `shape <形状|auto>    ${(api.field ? api.field.names : []).join(' / ')}`,
-      'ripple               释放粒子涟漪',
-      'stop | start         冻结 / 恢复粒子（跨重启有效）',
-      'clear | exit',
-    ],
-    whoami: () => [
-      `${C.site.brand}（${C.site.brandZh}）— AI 与数字产品定制 OPC`,
-      `创始人：${P.name}（${P.nameZh} / ${P.handle}）`,
-      `定位：${P.tagline}`,
-      `方向：${P.focus.join(' / ')}`,
-    ],
-    works: () => C.works.map((w) => `[${w.index}] ${w.title}（${w.titleLatin}）— ${w.kicker}`),
+    help: () => C.ui.console.help(C.sections.map((s) => s.id), api.field ? api.field.names : []),
+    whoami: () => {
+      const P = C.profile;
+      return C.lang === 'zh'
+        ? [
+            `${C.site.brand}（${C.site.brandZh}）— AI 与数字产品定制 OPC`,
+            `创始人：${P.name}（${P.nameZh} / ${P.handle}）`,
+            `定位：${P.tagline}`,
+            `方向：${P.focus.join(' / ')}`,
+          ]
+        : [
+            `${C.site.brand} — AI & Digital Product Customization OPC`,
+            `Founder: ${P.name} (${P.handle})`,
+            `Focus: ${P.focus.join(' / ')}`,
+            `Mission: ${P.tagline}`,
+          ];
+    },
+    works: () => C.works.map((w) => `[${w.index}] ${w.title} (${w.titleLatin}) — ${w.kicker}`),
     services: () => C.services.items.map((s) => `[${s.index}] ${s.title} — ${s.deliverable}`),
     about: () => {
       close();
@@ -58,36 +55,46 @@ export function initConsole(C, api) {
       return '→ pages/about.html';
     },
     bots: () => [
-      `≈${C.agents.total} 个 AI bot · ${C.agents.lines.map((l) => l.name).join(' / ')}`,
-      `原则：${C.agents.principle}`,
+      `≈${C.agents.total} AI agents · ${C.agents.lines.map((l) => l.name).join(' / ')}`,
+      `${C.agents.principle}`,
       ...C.agents.rules.map((r, i) => `R.${String(i + 1).padStart(2, '0')} ${r.title}`),
     ],
-    skills: () => C.aboutPage.stackGroups.map((g) => `${g.title}：${g.items.join('、')}`),
-    contact: () => [
-      `状态  ${P.availability}`,
-      `邮箱  ${P.email}`,
-      `GitHub ${P.links.github}`,
-      `B 站  ${P.links.bilibili}`,
-    ],
-    copy: async () => ((await copyText(P.email)) ? `已复制 ${P.email}` : '复制失败'),
+    skills: () => C.aboutPage.stackGroups.map((g) => `${g.title}: ${g.items.join(', ')}`),
+    lang: (arg) => {
+      const next = (arg || '').trim().toLowerCase();
+      if (next !== 'zh' && next !== 'en') return C.ui.console.langUsage;
+      if (api.setLang) api.setLang(next);
+      return C.ui.console.langChanged(next);
+    },
+    contact: () => {
+      const P = C.profile;
+      return [
+        `Status  ${P.availability}`,
+        `Email   ${P.email}`,
+        `GitHub  ${P.links.github}`,
+        `Bilibili ${P.links.bilibili}`,
+      ];
+    },
+    copy: async () => ((await copyText(C.profile.email)) ? C.ui.console.copyOk(C.profile.email) : C.ui.console.copyFail),
     goto: (arg) => {
-      const id = ids.find((i) => i === arg) || C.sections.find((s) => s.label === arg)?.id;
-      if (!id) return `未知章节：${arg || '(空)'}`;
+      const ids = C.sections.map((s) => s.id);
+      const id = ids.find((i) => i === arg) || C.sections.find((s) => s.label.toLowerCase() === (arg || '').toLowerCase())?.id;
+      if (!id) return C.ui.console.unknownSec(arg);
       close();
       setTimeout(() => scrollToEl(document.getElementById(id)), 120);
       return `→ ${id}`;
     },
     shape: (arg) => {
-      if (!api.field) return '当前设备未启用 WebGL 粒子。';
-      if (!arg || arg === 'auto') { api.setOverride(null); return '粒子控制权已交还滚动编排。'; }
-      if (!api.field.names.includes(arg)) return `未知形状：${arg}`;
+      if (!api.field) return C.ui.console.noWebgl;
+      if (!arg || arg === 'auto') { api.setOverride(null); return C.ui.console.shapeAuto; }
+      if (!api.field.names.includes(arg)) return C.ui.console.shapeUnknown(arg);
       api.setOverride(arg);
-      return `粒子正在消散并重聚为 ${arg}（滚动至下一章节或执行 shape auto 恢复）`;
+      return C.ui.console.shapeSet(arg);
     },
-    ripple: () => { api.field && api.field.shock(window.innerWidth / 2, window.innerHeight / 2); return '~ 涟漪已释放'; },
-    stop: () => { api.field && api.field.freeze(true); store.set(STOP_KEY, '1'); return '已停止：粒子冻结。指令跨重启有效，输入 start 恢复。'; },
-    start: () => { api.field && api.field.freeze(false); store.set(STOP_KEY, null); return '已恢复：粒子继续运行。'; },
-    sudo: () => '权限拒绝：不可逆操作须由 Tzi 人工批准。',
+    ripple: () => { api.field && api.field.shock(window.innerWidth / 2, window.innerHeight / 2); return C.ui.console.ripple; },
+    stop: () => { api.field && api.field.freeze(true); store.set(STOP_KEY, '1'); return C.ui.console.stop; },
+    start: () => { api.field && api.field.freeze(false); store.set(STOP_KEY, null); return C.ui.console.start; },
+    sudo: () => C.ui.console.sudo,
     clear: () => { out.innerHTML = ''; return null; },
     exit: () => { close(); return null; },
   };
@@ -102,7 +109,7 @@ export function initConsole(C, api) {
     hIdx = history.length;
     const [name, ...rest] = line.split(/\s+/);
     const fn = CMD[name.toLowerCase()];
-    if (!fn) { print(`未知指令：${name}，输入 help 查看全部指令`, 'err'); return; }
+    if (!fn) { print(C.ui.console.unknown(name), 'err'); return; }
     const res = await fn(rest.join(' '));
     if (res != null) print(res, 'ok');
   }
@@ -115,7 +122,7 @@ export function initConsole(C, api) {
     requestAnimationFrame(() => root.classList.add('is-open'));
     if (!greeted) {
       greeted = true;
-      print([`${C.site.brand} · ${C.site.brandZh} 控制台（Founder: ${P.name}）`, '输入 help 查看指令；Esc 关闭。'], 'dim');
+      print(C.ui.console.greeting(C), 'dim');
     }
     setTimeout(() => input.focus(), 60);
   }
@@ -148,5 +155,12 @@ export function initConsole(C, api) {
     else if (e.key === 'Escape') close();
   });
 
-  return { open, close };
+  return {
+    open,
+    close,
+    updateContent(nextC) {
+      C = nextC;
+      input.placeholder = C.ui.console.placeholder;
+    },
+  };
 }

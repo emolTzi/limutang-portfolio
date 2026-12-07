@@ -143,6 +143,8 @@ main { position: relative; z-index: 2; }
 .kbd-btn:hover { border-color: var(--gold); color: var(--fg); }
 .kbd-btn kbd { font-family: var(--mono); font-size: 10px; padding: 1px 5px; border: 1px solid var(--line-2); border-radius: 4px; color: var(--fg-3); }
 .kbd-btn span { margin-left: 2px; }
+.lang-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; padding: 7px 12px; border: 1px solid var(--line-2); border-radius: 999px; font-size: 11.5px; letter-spacing: 0.08em; color: var(--fg-2); background: rgba(14, 16, 23, 0.55); transition: border-color 0.25s, color 0.25s, background 0.25s, transform 0.4s var(--ease); }
+.lang-btn:hover { border-color: var(--gold); color: var(--gold-2); background: rgba(233, 168, 79, 0.08); }
 .pill-btn { padding: 8px 16px; border-radius: 999px; background: var(--gold-2); color: #120c04; font-size: 12.5px; font-weight: 600; letter-spacing: 0.06em; transition: background 0.25s, transform 0.4s var(--ease); }
 .pill-btn:hover { background: var(--fg); }
 
@@ -534,6 +536,7 @@ main { position: relative; z-index: 2; }
 /* ─────────────────────────── 子页面 ─────────────────────────── */
 .sub { padding-bottom: 0; }
 .sub-hero { display: grid; gap: 20px; padding-top: clamp(96px, 15vh, 170px); padding-bottom: clamp(48px, 7vh, 84px); }
+.sub-hero__bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .sub-back { justify-self: start; color: var(--fg-3); transition: color 0.25s; }
 .sub-back:hover { color: var(--gold-2); }
 .sub-kicker { color: var(--gold-2); margin-top: 20px; }

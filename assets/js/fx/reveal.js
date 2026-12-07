@@ -30,13 +30,14 @@ export function initReveal(root = document) {
     });
   }, { rootMargin: '0px 0px -10% 0px', threshold: 0.08 });
   root.querySelectorAll('[data-reveal]').forEach((el) => io.observe(el));
+  return () => io.disconnect();
 }
 
 /* 随滚动逐字点亮：只写一个 CSS 变量 --p，逐字透明度由 CSS calc 计算 */
 export function initScrub(root = document) {
   const els = [...root.querySelectorAll('[data-scrub]')].map((el) => ({ el, p: -1 }));
-  if (!els.length) return;
-  onFrame(() => {
+  if (!els.length) return () => {};
+  return onFrame(() => {
     const vh = window.innerHeight;
     for (const it of els) {
       const r = it.el.getBoundingClientRect();

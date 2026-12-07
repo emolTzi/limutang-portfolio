@@ -135,7 +135,7 @@ export function mountDemos(root = document) {
   const io = new IntersectionObserver((es) => es.forEach((e) => { const it = items.find((i) => i.c === e.target); if (it) it.vis = e.isIntersecting; }));
   items.forEach((it) => { size(it); ro.observe(it.c); io.observe(it.c); });
   let drewStill = false;
-  onFrame((t, dt) => {
+  const off = onFrame((t, dt) => {
     if (env.reducedMotion && drewStill) return;
     for (const it of items) {
       if (!it.vis || !it.w) continue;
@@ -146,4 +146,5 @@ export function mountDemos(root = document) {
     }
     if (env.reducedMotion && items.some((i) => i.vis)) drewStill = true;
   });
+  return () => { off(); ro.disconnect(); io.disconnect(); };
 }

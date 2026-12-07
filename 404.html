@@ -106,15 +106,26 @@
   </main>
 
   <script>
-    /* GitHub Pages 的项目站点挂在 /仓库名/ 下面：试探一下，把「回到首页」指到正确的位置。 */
+    /* GitHub Pages 的项目站点挂在 /仓库名/ 下面：试探一下，把「回到首页」指到正确的位置，并按语言偏好自动切换 404 文案。 */
     (function () {
       var link = document.getElementById('home');
       var first = location.pathname.split('/')[1];
-      if (!first || !/\.github\.io$/.test(location.hostname)) return;
-      var base = '/' + first + '/';
-      fetch(base, { method: 'HEAD' })
-        .then(function (res) { if (res.ok) link.href = base; })
-        .catch(function () { /* 保持默认的根路径 */ });
+      if (first && /\.github\.io$/.test(location.hostname)) {
+        var base = '/' + first + '/';
+        fetch(base, { method: 'HEAD' })
+          .then(function (res) { if (res.ok) link.href = base; })
+          .catch(function () { /* 保持默认的根路径 */ });
+      }
+      var saved = null;
+      try { saved = localStorage.getItem('moltoken.lang'); } catch (e) {}
+      var isEn = saved === 'en' || (!saved && !/^zh/i.test(navigator.language || ''));
+      if (isEn) {
+        document.documentElement.lang = 'en';
+        document.title = 'Page Not Found · moltoken';
+        document.querySelector('h1').textContent = 'Page not connected yet.';
+        document.querySelector('main > p:nth-of-type(2)').textContent = 'The page you are looking for does not exist or is still on its way. Return home to explore available portals.';
+        link.innerHTML = '<span class="orb" aria-hidden="true"></span>Back to Home';
+      }
     })();
   </script>
 </body>

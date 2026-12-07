@@ -3,17 +3,31 @@ import { onFrame } from '../core/loop.js';
 import { scroll } from '../core/scroll.js';
 import { pad } from './render.js';
 
-export function initChrome({ sections, profile }) {
+export function initChrome(initialC) {
+  let C = initialC;
   const rail = document.getElementById('rail');
-  rail.innerHTML = sections.map((s, i) => `<a href="#${s.id}" class="rail__item" data-cursor="${s.label}"><span class="rail__n mono">${pad(i)}</span><span class="rail__label">${s.label}</span></a>`).join('');
-  const items = [...rail.children];
   const navLinks = [...document.querySelectorAll('.topbar__nav [data-nav]')];
   const thumb = document.getElementById('scrollThumb');
   const topbar = document.getElementById('topbar');
-
   const clock = document.getElementById('clock');
-  const fmt = new Intl.DateTimeFormat('zh-CN', { timeZone: profile.timezone, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
-  const tickClock = () => { clock.textContent = `${profile.cityCode} ${fmt.format(new Date())}`; };
+  let items = [];
+  let activeIdx = 0;
+
+  function renderRail() {
+    rail.innerHTML = C.sections.map((s, i) => `<a href="#${s.id}" class="rail__item" data-cursor="${s.label}"><span class="rail__n mono">${pad(i)}</span><span class="rail__label">${s.label}</span></a>`).join('');
+    items = [...rail.children];
+    items.forEach((a, k) => a.classList.toggle('is-active', k === activeIdx));
+  }
+
+  let fmt = new Intl.DateTimeFormat(C.ui.clockLocale || 'zh-CN', {
+    timeZone: C.profile.timezone,
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+  const tickClock = () => { clock.textContent = `${C.profile.cityCode} ${fmt.format(new Date())}`; };
+  renderRail();
   tickClock();
   setInterval(tickClock, 1000);
 
@@ -31,15 +45,28 @@ export function initChrome({ sections, profile }) {
     const b = e.target.closest('[data-copy]');
     if (!b) return;
     const ok = await copyText(b.dataset.copy);
-    toast(ok ? `已复制 ${b.dataset.copy}` : '复制失败，请手动选择');
+    toast(ok ? C.ui.toast.copied(b.dataset.copy) : C.ui.toast.copyFail);
   });
 
   return {
     setActive(i) {
-      const id = sections[i].id;
+      activeIdx = i;
+      const id = C.sections[i].id;
       items.forEach((a, k) => a.classList.toggle('is-active', k === i));
       navLinks.forEach((a) => a.classList.toggle('is-active', a.dataset.nav === id));
       document.documentElement.dataset.section = id;
+    },
+    updateContent(nextC) {
+      C = nextC;
+      fmt = new Intl.DateTimeFormat(C.ui.clockLocale || 'zh-CN', {
+        timeZone: C.profile.timezone,
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+      });
+      renderRail();
+      tickClock();
     },
   };
 }

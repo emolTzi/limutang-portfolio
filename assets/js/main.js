@@ -1,6 +1,7 @@
-/* main.js — 首页启动编排
-   渲染 moltoken 展示页 → 启动循环与滚动 → 建粒子场 → 挂载交互模块 → 揭幕 */
-import * as C from './content.js';
+/* main.js — 首页启动编排（支持 IP/地区自动切换中英文 + 手动即时切换）
+   语言解析 → 渲染 moltoken 展示页 → 启动循环与滚动 → 建粒子场 → 挂载交互模块 → 揭幕 */
+import { getContent } from './content.js';
+import { resolveInitialLang, saveLang } from './i18n.js';
 import { env } from './core/env.js';
 import { onFrame, start } from './core/loop.js';
 import { pointer } from './core/pointer.js';
@@ -13,7 +14,7 @@ import { initReveal, initScrub } from './fx/reveal.js';
 import { initMagnetic, initSpot } from './fx/interact.js';
 import { initScrambleHover } from './fx/text.js';
 import { mountDemos } from './sections/demos.js';
-import { initChrome } from './sections/chrome.js';
+import { initChrome, toast } from './sections/chrome.js';
 import { initConsole } from './sections/console.js';
 
 const html = document.documentElement;
@@ -56,20 +57,83 @@ function createLoader() {
   };
 }
 
+function syncStaticChrome(C) {
+  html.lang = C.htmlLang;
+  document.title = C.site.title;
+  const desc = document.querySelector('meta[name="description"]');
+  if (desc) desc.setAttribute('content', C.site.description);
+
+  const skip = document.querySelector('.skip');
+  if (skip) skip.textContent = C.ui.skip;
+
+  const loaderMeta = document.querySelector('.loader__meta span:first-child');
+  if (loaderMeta) loaderMeta.textContent = C.ui.loaderMeta;
+
+  const brand = document.querySelector('.topbar .brand');
+  if (brand) brand.dataset.cursor = C.ui.cursor.top;
+  const brandSub = document.querySelector('.brand__zh');
+  if (brandSub) brandSub.textContent = C.site.brandSub;
+
+  const navMap = {
+    '[data-nav="works"]': C.ui.nav.works,
+    '[data-nav="services"]': C.ui.nav.services,
+    '[data-nav="portal"]': C.ui.nav.portal,
+    '.topbar__nav a[href*="about.html"]': C.ui.nav.about,
+  };
+  for (const [sel, text] of Object.entries(navMap)) {
+    const el = document.querySelector(sel);
+    if (el) el.textContent = text;
+  }
+  const aboutLink = document.querySelector('.topbar__nav a[href*="about.html"]');
+  if (aboutLink) aboutLink.dataset.cursor = C.ui.cursor.detail;
+
+  const consoleBtn = document.getElementById('consoleBtn');
+  if (consoleBtn) {
+    consoleBtn.dataset.cursor = C.ui.cursor.console;
+    const sp = consoleBtn.querySelector('span');
+    if (sp) sp.textContent = C.ui.nav.console;
+  }
+
+  const pillBtn = document.querySelector('.topbar__actions .pill-btn');
+  if (pillBtn) pillBtn.textContent = C.ui.nav.commission;
+
+  const langBtn = document.getElementById('langBtn');
+  if (langBtn) {
+    langBtn.textContent = C.ui.langBtn.label;
+    langBtn.title = C.ui.langBtn.title;
+    langBtn.setAttribute('aria-label', C.ui.langBtn.title);
+    langBtn.dataset.lang = C.lang;
+  }
+
+  const consoleInput = document.getElementById('consoleInput');
+  if (consoleInput) consoleInput.placeholder = C.ui.console.placeholder;
+}
+
 async function boot() {
   if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
   const t0 = performance.now();
-  renderApp(document.getElementById('app'), C);
   start();
   const loader = createLoader();
-  initScroll();
-  const chrome = initChrome({ sections: C.sections, profile: C.profile });
+  loader.set(0.18, 'locale');
 
-  loader.set(0.25, 'fonts');
-  const fonts = fontsReady(1200);
+  const [fonts, langInfo] = await Promise.all([
+    Promise.resolve(fontsReady(1100)),
+    resolveInitialLang({ timeoutMs: 900 }),
+  ]);
+
+  let currentLang = langInfo.lang;
+  let C = getContent(currentLang);
+  const appRoot = document.getElementById('app');
+
+  syncStaticChrome(C);
+  renderApp(appRoot, C);
+  initScroll();
+  const chrome = initChrome(C);
+
+  loader.set(0.35, 'fonts');
   await fonts.quick;
 
-  loader.set(0.6, 'particles');
+  loader.set(0.65, 'particles');
   await sleep(16);
   const small = env.coarse || window.innerWidth < 760;
   const field = env.reducedMotion && small ? null : createParticleField(document.getElementById('stage'), {
@@ -79,22 +143,47 @@ async function boot() {
     onLost: () => html.classList.add('no-webgl'),
   });
   if (!field) html.classList.add('no-webgl');
-  window.__portfolio = { field, content: C };
+
+  let cleanups = [];
+  function mountDynamic() {
+    cleanups.forEach((fn) => { try { fn(); } catch { /* noop */ } });
+    cleanups = [
+      initReveal(),
+      initScrub(),
+      mountDemos(),
+    ].filter((fn) => typeof fn === 'function');
+    initMagnetic();
+    initSpot();
+    initScrambleHover();
+  }
 
   loader.set(0.9, 'interface');
   initCursor(document.getElementById('cursor'));
-  initReveal();
-  initScrub();
-  initMagnetic();
-  initSpot();
-  initScrambleHover();
-  mountDemos();
+  mountDynamic();
 
   /* —— 章节切换：每章自动调度对应 3D 粒子雕塑 —— */
-  const secs = C.sections.map((s) => ({ ...s, el: document.getElementById(s.id) }));
+  let secs = C.sections.map((s) => ({ ...s, el: document.getElementById(s.id) }));
   let active = -1, override = null, overrideAt = 0;
+
+  function applyLang(nextLang, { silent = false } = {}) {
+    if (nextLang !== 'zh' && nextLang !== 'en') return;
+    if (nextLang === currentLang) return;
+    currentLang = saveLang(nextLang);
+    C = getContent(currentLang);
+    syncStaticChrome(C);
+    renderApp(appRoot, C);
+    secs = C.sections.map((s) => ({ ...s, el: document.getElementById(s.id) }));
+    chrome.updateContent(C);
+    consoleApi.updateContent(C);
+    mountDynamic();
+    if (active >= 0) chrome.setActive(active);
+    window.__portfolio = { field, content: C, lang: currentLang, setLang: applyLang };
+    if (!silent) toast(C.ui.toast.langSwitched);
+  }
+
   const api = {
     field,
+    setLang: applyLang,
     setOverride(name) {
       override = name;
       overrideAt = active;
@@ -103,7 +192,12 @@ async function boot() {
       }
     },
   };
-  initConsole(C, api);
+  const consoleApi = initConsole(C, api);
+  window.__portfolio = { field, content: C, lang: currentLang, setLang: applyLang, geo: langInfo };
+
+  document.getElementById('langBtn')?.addEventListener('click', () => {
+    applyLang(currentLang === 'zh' ? 'en' : 'zh');
+  });
 
   onFrame((t, dt) => {
     const vh = window.innerHeight || 800;
@@ -132,7 +226,7 @@ async function boot() {
 
   fonts.full.then(() => field && field.rebuild());
 
-  const minShow = 500 - (performance.now() - t0);
+  const minShow = 450 - (performance.now() - t0);
   if (minShow > 0) await sleep(minShow);
   await loader.finish();
   html.classList.remove('is-loading');
